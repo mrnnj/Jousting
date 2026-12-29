@@ -1,0 +1,57 @@
+<resources>
+    <string name="app_name">To Cry a Joust</string>
+    <string name="app_subtitle">Easy to Play Rules for Jousting with Fanciful Knights</string>
+    <string name="credits_line">Original rules v2.0 by Frank Capotorto &amp; Jeff McCarroll · Crookedhead Games</string>
+
+    <!-- Modes -->
+    <string name="mode_ai_title">Single Joust vs AI</string>
+    <string name="mode_ai_desc">Challenge a rival knight across three thrilling runs</string>
+    <string name="mode_pvp_title">Pass &amp; Play Duel</string>
+    <string name="mode_pvp_desc">Two knights, one device, secret tactic cards</string>
+    <string name="mode_tournament_title">Grand Tournament</string>
+    <string name="mode_tournament_desc">4-knight single-elimination bracket for the crown</string>
+
+    <!-- Difficulties -->
+    <string name="diff_squire">Squire</string>
+    <string name="diff_knight">Knight</string>
+    <string name="diff_champion">Champion</string>
+
+    <!-- Actions -->
+    <string name="action_ride_forth">Ride to the Lists</string>
+    <string name="action_rules">Rules</string>
+    <string name="action_haptics">Haptics</string>
+    <string name="action_dark_mode">Theme</string>
+    <string name="action_back">Back</string>
+    <string name="action_roll_kick">Roll the Kick</string>
+    <string name="action_roll_charge">Charge!</string>
+    <string name="action_reveal_cards">Reveal Tactics</string>
+    <string name="action_taste_lance">Taste of the Lance</string>
+    <string name="action_roll_injury">Roll Impact Effect</string>
+    <string name="action_restart_run">Restart Run</string>
+    <string name="action_next_run">Next Run</string>
+    <string name="action_view_results">View Results</string>
+    <string name="action_rematch">Rematch</string>
+    <string name="action_return_lists">Return to Lists</string>
+    <string name="action_advance_bracket">Return to Bracket</string>
+    <string name="action_lock_tactic">Lock In Tactic</string>
+    <string name="action_ready_handoff">I Am Ready</string>
+    <string name="action_start_match">Start Match</string>
+    <string name="action_resolve_ai">Resolve AI Bout</string>
+    <string name="action_new_tournament">New Tournament</string>
+    <string name="action_chronicle">Log</string>
+
+    <!-- Tactics -->
+    <string name="tactic_lunge">Lunge</string>
+    <string name="tactic_shield">Shield</string>
+    <string name="tactic_counter">Counter</string>
+    <string name="tactic_lunge_effect">Beats Counter · +1 to Strike Roll</string>
+    <string name="tactic_shield_effect">Beats Lunge · Heavy hits become Light</string>
+    <string name="tactic_counter_effect">Beats Shield · +1 to Strike Roll</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="cd_hero_banner">Two medieval knights jousting across a wooden tilt barrier</string>
+    <string name="cd_tactic_lunge">Lunge tactic illustration</string>
+    <string name="cd_tactic_shield">Shield tactic illustration</string>
+    <string name="cd_tactic_counter">Counter tactic illustration</string>
+    <string name="cd_joust_field">Twenty-four space joust field showing both riders and the tilt barrier</string>
+</resources>

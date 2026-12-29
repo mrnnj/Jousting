@@ -1,0 +1,128 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated knight profile, custom heraldry, career statistics, and active title.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "knightName": { "type": "string", "description": "Display name of the player's knight (1-24 chars)." },
+        "heraldryId": { "type": "string", "enum": ["crimson", "sapphire", "gold", "sable"] },
+        "shieldPattern": { "type": "string", "enum": ["stripe", "quartered", "chevron", "cross", "halved"] },
+        "motto": { "type": "string", "description": "Custom heraldic motto (0-48 chars)." },
+        "traitId": { "type": "string", "enum": ["none", "heavy_charger", "iron_will", "master_defender", "crowd_favorite"] },
+        "wins": { "type": "integer" },
+        "losses": { "type": "integer" },
+        "draws": { "type": "integer" },
+        "joustsPlayed": { "type": "integer" },
+        "unhorsings": { "type": "integer" },
+        "brokenLances": { "type": "integer" },
+        "currentStreak": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "lungeCount": { "type": "integer" },
+        "shieldCount": { "type": "integer" },
+        "counterCount": { "type": "integer" },
+        "tournamentsWon": { "type": "integer" },
+        "renown": { "type": "integer" },
+        "activeTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "knightName", "heraldryId", "shieldPattern", "traitId", "wins", "joustsPlayed", "renown", "activeTitle", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Publicly visible knight ranking entry with no PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "knightName": { "type": "string" },
+        "heraldryId": { "type": "string", "enum": ["crimson", "sapphire", "gold", "sable"] },
+        "shieldPattern": { "type": "string", "enum": ["stripe", "quartered", "chevron", "cross", "halved"] },
+        "activeTitle": { "type": "string" },
+        "wins": { "type": "integer" },
+        "joustsPlayed": { "type": "integer" },
+        "unhorsings": { "type": "integer" },
+        "brokenLances": { "type": "integer" },
+        "tournamentsWon": { "type": "integer" },
+        "renown": { "type": "integer" },
+        "publicEntry": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "knightName", "heraldryId", "shieldPattern", "activeTitle", "wins", "joustsPlayed", "unhorsings", "brokenLances", "tournamentsWon", "renown", "publicEntry", "createdAt", "updatedAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Historical match result stored privately under the player's chronicle.",
+      "type": "object",
+      "properties": {
+        "opponentName": { "type": "string" },
+        "opponentHeraldry": { "type": "string", "enum": ["crimson", "sapphire", "gold", "sable"] },
+        "mode": { "type": "string", "enum": ["VS_AI", "PASS_AND_PLAY", "TOURNAMENT", "ONLINE", "ARCHERY", "FOOT_COMBAT"] },
+        "outcome": { "type": "string", "enum": ["WIN", "LOSS", "DRAW"] },
+        "playerScore": { "type": "integer" },
+        "opponentScore": { "type": "integer" },
+        "brokenLances": { "type": "integer" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["opponentName", "opponentHeraldry", "mode", "outcome", "playerScore", "opponentScore", "brokenLances", "reason", "createdAt"]
+    },
+    "OnlineDuel": {
+      "title": "OnlineDuel",
+      "description": "Head-to-head real-time online jousting match shared by two authenticated knights.",
+      "type": "object",
+      "properties": {
+        "joinCode": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "hostHeraldry": { "type": "string", "enum": ["crimson", "sapphire", "gold", "sable"] },
+        "hostPattern": { "type": "string", "enum": ["stripe", "quartered", "chevron", "cross", "halved"] },
+        "guestUid": { "type": "string" },
+        "guestName": { "type": "string" },
+        "guestHeraldry": { "type": "string", "enum": ["crimson", "sapphire", "gold", "sable"] },
+        "guestPattern": { "type": "string", "enum": ["stripe", "quartered", "chevron", "cross", "halved"] },
+        "memberUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["WAITING", "SELECT_TACTICS", "RESOLVING", "FINISHED"] },
+        "runNumber": { "type": "integer" },
+        "maxRuns": { "type": "integer" },
+        "hostTactic": { "type": "string", "enum": ["", "LUNGE", "SHIELD", "COUNTER"] },
+        "guestTactic": { "type": "string", "enum": ["", "LUNGE", "SHIELD", "COUNTER"] },
+        "scoreA": { "type": "integer" },
+        "scoreB": { "type": "integer" },
+        "posA": { "type": "integer" },
+        "posB": { "type": "integer" },
+        "bruisesA": { "type": "integer" },
+        "bruisesB": { "type": "integer" },
+        "brokenA": { "type": "integer" },
+        "brokenB": { "type": "integer" },
+        "failuresA": { "type": "integer" },
+        "failuresB": { "type": "integer" },
+        "winnerUid": { "type": "string" },
+        "lastNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["joinCode", "hostUid", "hostName", "hostHeraldry", "hostPattern", "memberUids", "status", "runNumber", "maxRuns", "scoreA", "scoreB", "posA", "posB", "bruisesA", "bruisesB", "brokenA", "brokenB", "failuresA", "failuresB", "lastNote", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated knight chronicle, heraldry customization, and lifetime stats."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Owner-isolated history of completed jousts and companion mini-events."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public knight standings readable by signed-in players, writable only by the owner."
+    },
+    "/duels/{duelId}": {
+      "schema": { "$ref": "#/entities/OnlineDuel" },
+      "description": "Real-time head-to-head online duels between two authenticated knights."
+    }
+  }
+}

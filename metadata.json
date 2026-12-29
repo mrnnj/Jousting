@@ -1,0 +1,6 @@
+{
+  "name": "To Cry a Joust",
+  "description": "Medieval tabletop jousting game with tactics cards, 24-space tilt field, dice rolls, pass-and-play, AI duels, and 4-knight tournaments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

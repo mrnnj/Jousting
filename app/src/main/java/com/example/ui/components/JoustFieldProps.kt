@@ -12,6 +12,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import com.example.game.ClashEffect
+import com.example.game.HelmPlume
+import com.example.game.HorseCoat
+import com.example.game.LanceStyle
 import com.example.game.WeatherKind
 import com.example.ui.theme.HeraldicGold
 import com.example.ui.theme.HeraldicGoldLight
@@ -161,6 +164,9 @@ internal fun DrawScope.drawDetailedKnightMiniature(
     isCharging: Boolean,
     wave: Float,
     nearContact: Boolean,
+    horseCoat: HorseCoat = HorseCoat.BAY,
+    lanceStyle: LanceStyle = LanceStyle.ASH,
+    helmPlume: HelmPlume = HelmPlume.TRIM,
 ) {
     val dir = if (facingRight) 1f else -1f
     val gallop = if (isCharging && !isUnhorsed) sin(wave * 3.8f + (if (facingRight) 0f else 1.6f)) else 0f
@@ -187,12 +193,12 @@ internal fun DrawScope.drawDetailedKnightMiniature(
                 figCenter.y + 7.dp.toPx(),
             )
         }
-        drawPath(tailPath, Color(0xFF2D231C), style = Stroke(3.2.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(tailPath, horseCoat.tailColor, style = Stroke(3.4.dp.toPx(), cap = StrokeCap.Round))
 
         // Articulated galloping horse legs
         val stride = gallop * 5.dp.toPx()
-        val legColor = Color(0xFF3E2D22)
-        val hoofColor = Color(0xFF1A1410)
+        val legColor = horseCoat.legColor
+        val hoofColor = horseCoat.hoofColor
         val legs = listOf(
             Offset(figCenter.x - dir * 10.dp.toPx(), figCenter.y + 7.dp.toPx()) to Offset(figCenter.x - dir * 13.dp.toPx() - stride, figCenter.y + 15.dp.toPx()),
             Offset(figCenter.x - dir * 5.dp.toPx(), figCenter.y + 7.dp.toPx()) to Offset(figCenter.x - dir * 4.dp.toPx() + stride * 0.7f, figCenter.y + 14.dp.toPx()),
@@ -267,18 +273,27 @@ internal fun DrawScope.drawDetailedKnightMiniature(
         drawPath(shieldPath, primaryColor)
         drawPath(shieldPath, trimColor, style = Stroke(1.2.dp.toPx()))
 
-        // Tapered 3D ash lance lowering toward point of contact
+        // Tapered 3D lance lowering toward point of contact
         if (!isUnhorsed) {
             val tipDrop = if (nearContact) 1.dp.toPx() else -6.dp.toPx()
             val lanceStart = Offset(figCenter.x - dir * 8.dp.toPx(), figCenter.y - 4.dp.toPx())
             val lanceEnd = Offset(figCenter.x + dir * 32.dp.toPx(), figCenter.y - 5.dp.toPx() + tipDrop)
             drawLine(
-                brush = Brush.linearGradient(listOf(TiltOakHighlight, TiltOakMid, TiltOakDark), lanceStart, lanceEnd),
+                brush = Brush.linearGradient(listOf(lanceStyle.lightColor, lanceStyle.midColor, lanceStyle.darkColor), lanceStart, lanceEnd),
                 start = lanceStart,
                 end = lanceEnd,
-                strokeWidth = 3.4.dp.toPx(),
+                strokeWidth = 3.5.dp.toPx(),
                 cap = StrokeCap.Round,
             )
+            if (lanceStyle.striped) {
+                for (seg in 1..4) {
+                    val t0 = seg * 0.19f
+                    val t1 = (t0 + 0.09f).coerceAtMost(0.95f)
+                    val s = Offset(lanceStart.x + (lanceEnd.x - lanceStart.x) * t0, lanceStart.y + (lanceEnd.y - lanceStart.y) * t0)
+                    val e = Offset(lanceStart.x + (lanceEnd.x - lanceStart.x) * t1, lanceStart.y + (lanceEnd.y - lanceStart.y) * t1)
+                    drawLine(lanceStyle.lightColor, s, e, strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                }
+            }
             // Metallic cone vamplate handguard
             drawCircle(
                 brush = Brush.radialGradient(listOf(Color.White, Color(0xFF9EA8B3), Color(0xFF434B54))),
@@ -319,16 +334,29 @@ internal fun DrawScope.drawDetailedKnightMiniature(
         drawCircle(trimColor.copy(alpha = 0.85f), 6.2.dp.toPx(), helmCenter, style = Stroke(1.1.dp.toPx()))
 
         // Billowing feathered crest plume
+        val plumeColor = helmPlume.resolveColor(trimColor)
         val plumePath = Path().apply {
             moveTo(helmCenter.x - dir * 1.5.dp.toPx(), helmCenter.y - 5.dp.toPx())
             quadraticTo(
                 helmCenter.x - dir * 11.dp.toPx(),
-                helmCenter.y - 15.dp.toPx() + gallop * 2.dp.toPx(),
-                helmCenter.x - dir * 16.dp.toPx(),
-                helmCenter.y - 4.dp.toPx(),
+                helmCenter.y - 16.dp.toPx() + gallop * 2.4.dp.toPx(),
+                helmCenter.x - dir * 17.dp.toPx(),
+                helmCenter.y - 3.5.dp.toPx(),
             )
         }
-        drawPath(plumePath, color = trimColor, style = Stroke(3.2.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(plumePath, color = plumeColor, style = Stroke(helmPlume.thicknessDp.dp.toPx(), cap = StrokeCap.Round))
+        if (helmPlume != HelmPlume.TRIM) {
+            val highlightPlume = Path().apply {
+                moveTo(helmCenter.x - dir * 2.dp.toPx(), helmCenter.y - 6.dp.toPx())
+                quadraticTo(
+                    helmCenter.x - dir * 10.dp.toPx(),
+                    helmCenter.y - 14.dp.toPx() + gallop * 2.dp.toPx(),
+                    helmCenter.x - dir * 14.5.dp.toPx(),
+                    helmCenter.y - 5.dp.toPx(),
+                )
+            }
+            drawPath(highlightPlume, color = Color.White.copy(alpha = 0.28f), style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
+        }
     }
 }
 

@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
@@ -49,12 +50,15 @@ import com.example.game.JoustState
 import com.example.game.RiderSlot
 import com.example.game.RiderState
 import com.example.game.ShareScrollGenerator
+import com.example.game.TournamentOath
 import com.example.ui.components.BadgeMedallion
 import com.example.ui.components.DoubleBorderCard
 import com.example.ui.components.HeraldicShieldCrest
 import com.example.ui.components.HeraldicTagPill
 import com.example.ui.components.ParchmentOrnamentDivider
 import com.example.ui.components.TacticsBreakdownCard
+import com.example.ui.components.VictoryPetalBurst
+import com.example.ui.theme.ForestEmerald
 import com.example.ui.theme.HeraldicGold
 
 @Composable
@@ -160,6 +164,25 @@ fun ResultScreen(
                         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.88f),
                         textAlign = TextAlign.Center,
                     )
+                    if (state.lastFlorinsEarned > 0) {
+                        Spacer(Modifier.height(10.dp))
+                        HeraldicTagPill(
+                            text = "+${state.lastFlorinsEarned} Tourney Florins",
+                            containerColor = HeraldicGold.copy(alpha = 0.24f),
+                            contentColor = MaterialTheme.colorScheme.secondary,
+                            icon = Icons.Default.MonetizationOn,
+                        )
+                    }
+                    if (state.activeOath != TournamentOath.NONE) {
+                        val fulfilled = state.activeOath.isFulfilled(state)
+                        Spacer(Modifier.height(6.dp))
+                        HeraldicTagPill(
+                            text = if (fulfilled) "✓ ${state.activeOath.title} (+${state.activeOath.bonusFlorins} F)"
+                            else "${state.activeOath.title}: Unfulfilled",
+                            containerColor = if (fulfilled) ForestEmerald.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (fulfilled) ForestEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
@@ -352,6 +375,9 @@ fun ResultScreen(
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.action_return_lists), style = MaterialTheme.typography.labelLarge)
             }
+        }
+        if (result?.winner == RiderSlot.A || result?.reason == FinishReason.UNHORSED) {
+            VictoryPetalBurst(trigger = "${state.currentRun}_${state.riderA.score}_${state.riderB.score}")
         }
     }
 }

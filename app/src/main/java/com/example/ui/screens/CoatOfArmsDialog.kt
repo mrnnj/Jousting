@@ -60,6 +60,7 @@ import com.example.game.CoatOfArms
 import com.example.game.FieldDivision
 import com.example.game.HeraldicCharge
 import com.example.game.HeraldicTincture
+import com.example.game.KnightGenerator
 import com.example.game.KnightHeraldry
 import com.example.game.KnightTrait
 import com.example.game.ShieldFinish
@@ -121,24 +122,18 @@ fun CoatOfArmsDialog(
                     }
                     OutlinedButton(
                         onClick = {
-                            val pri = HeraldicTincture.entries[Random.nextInt(HeraldicTincture.entries.size)]
-                            val secCandidates = HeraldicTincture.entries.filter { it != pri }
-                            arms = CoatOfArms(
-                                shape = ShieldShape.entries[Random.nextInt(ShieldShape.entries.size)],
-                                primary = pri,
-                                secondary = secCandidates[Random.nextInt(secCandidates.size)],
-                                trim = TrimMetal.entries[Random.nextInt(TrimMetal.entries.size)],
-                                division = FieldDivision.entries[Random.nextInt(FieldDivision.entries.size)],
-                                charge = HeraldicCharge.entries[Random.nextInt(HeraldicCharge.entries.size)],
-                                finish = ShieldFinish.entries[Random.nextInt(ShieldFinish.entries.size)],
-                            )
+                            val generated = KnightGenerator.generate()
+                            name = generated.name
+                            motto = generated.motto
+                            selectedTrait = generated.trait
+                            arms = generated.coatOfArms
                         },
                         modifier = Modifier.height(48.dp).testTag("randomize_arms_button"),
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Random", style = MaterialTheme.typography.labelMedium)
+                        Text("Roll Knight", style = MaterialTheme.typography.labelMedium)
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.testTag("close_heraldry_button")) {
                         Icon(Icons.Default.Close, contentDescription = "Close heraldry studio")

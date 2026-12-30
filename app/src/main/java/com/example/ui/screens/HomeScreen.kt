@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.HistoryEdu
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Public
@@ -119,6 +120,7 @@ fun HomeScreen(
     onOpenRoyalCircuit: () -> Unit = {},
     onStartDailyChallenge: () -> Unit = {},
     onOpenPentathlon: () -> Unit = {},
+    onOpenArmory: () -> Unit = {},
     onUpdatePlayerKnight: (String, KnightHeraldry, ShieldPattern, String, KnightTrait, CoatOfArms) -> Unit,
     onUpdateClashEffect: (ClashEffect) -> Unit = {},
     onUpdateDifficulty: (AiDifficulty) -> Unit,
@@ -556,6 +558,17 @@ fun HomeScreen(
                 Icon(Icons.Default.EmojiEvents, contentDescription = null, modifier = Modifier.size(18.dp), tint = HeraldicGold)
                 Spacer(Modifier.width(8.dp))
                 Text("Grand Tourney Weekend (Pentathlon)", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onOpenArmory,
+                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("open_armory_button"),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.2.dp, HeraldicGold.copy(alpha = 0.75f)),
+            ) {
+                Icon(Icons.Default.MonetizationOn, contentDescription = null, modifier = Modifier.size(18.dp), tint = HeraldicGold)
+                Spacer(Modifier.width(8.dp))
+                Text("Royal Armory · ${prefs.florins} Florins", style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
             Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

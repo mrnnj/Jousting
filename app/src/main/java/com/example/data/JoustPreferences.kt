@@ -11,9 +11,12 @@ import com.example.game.ArenaTheme
 import com.example.game.ChargePace
 import com.example.game.ClashEffect
 import com.example.game.CoatOfArms
+import com.example.game.HelmPlume
+import com.example.game.HorseCoat
 import com.example.game.HouseRules
 import com.example.game.KnightHeraldry
 import com.example.game.KnightTrait
+import com.example.game.LanceStyle
 import com.example.game.LocalAchievementStats
 import com.example.game.SavedLocalKnight
 import com.example.game.ShieldPattern
@@ -50,6 +53,11 @@ data class UserPrefs(
     val ambientEnabled: Boolean = false,
     val dailyCompletedDate: String = "",
     val dailyStreak: Int = 0,
+    val florins: Int = 75,
+    val unlockedGearIds: Set<String> = emptySet(),
+    val horseCoat: HorseCoat = HorseCoat.BAY,
+    val lanceStyle: LanceStyle = LanceStyle.ASH,
+    val helmPlume: HelmPlume = HelmPlume.TRIM,
 )
 
 class JoustPreferences(private val context: Context) {
@@ -93,6 +101,11 @@ class JoustPreferences(private val context: Context) {
         val AMBIENT_ENABLED = booleanPreferencesKey("ambient_enabled")
         val DAILY_DATE = stringPreferencesKey("daily_completed_date")
         val DAILY_STREAK = intPreferencesKey("daily_streak")
+        val FLORINS = intPreferencesKey("armory_florins")
+        val UNLOCKED_GEAR = stringPreferencesKey("armory_unlocked_gear")
+        val HORSE_COAT = stringPreferencesKey("armory_horse_coat")
+        val LANCE_STYLE = stringPreferencesKey("armory_lance_style")
+        val HELM_PLUME = stringPreferencesKey("armory_helm_plume")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.joustDataStore.data.map { p ->
@@ -149,6 +162,11 @@ class JoustPreferences(private val context: Context) {
             ambientEnabled = p[Keys.AMBIENT_ENABLED] ?: false,
             dailyCompletedDate = p[Keys.DAILY_DATE] ?: "",
             dailyStreak = p[Keys.DAILY_STREAK] ?: 0,
+            florins = p[Keys.FLORINS] ?: 75,
+            unlockedGearIds = LocalAchievementStats.decodeSet(p[Keys.UNLOCKED_GEAR]),
+            horseCoat = HorseCoat.fromId(p[Keys.HORSE_COAT]),
+            lanceStyle = LanceStyle.fromId(p[Keys.LANCE_STYLE]),
+            helmPlume = HelmPlume.fromId(p[Keys.HELM_PLUME]),
         )
     }
 
@@ -271,5 +289,25 @@ class JoustPreferences(private val context: Context) {
             it[Keys.DAILY_DATE] = dateKey
             it[Keys.DAILY_STREAK] = streak
         }
+    }
+
+    suspend fun saveArmoryState(
+        florins: Int,
+        unlockedGearIds: Set<String>,
+        horseCoat: HorseCoat,
+        lanceStyle: LanceStyle,
+        helmPlume: HelmPlume,
+    ) {
+        context.joustDataStore.edit {
+            it[Keys.FLORINS] = florins.coerceAtLeast(0)
+            it[Keys.UNLOCKED_GEAR] = LocalAchievementStats.encodeSet(unlockedGearIds)
+            it[Keys.HORSE_COAT] = horseCoat.id
+            it[Keys.LANCE_STYLE] = lanceStyle.id
+            it[Keys.HELM_PLUME] = helmPlume.id
+        }
+    }
+
+    suspend fun saveFlorins(florins: Int) {
+        context.joustDataStore.edit { it[Keys.FLORINS] = florins.coerceAtLeast(0) }
     }
 }

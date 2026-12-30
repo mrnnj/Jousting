@@ -22,11 +22,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -43,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,11 +56,13 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.game.KnightProfile
 import com.example.game.MiniEventType
+import com.example.game.ShareScrollGenerator
 import com.example.game.TournamentMatch
 import com.example.game.TournamentState
 import com.example.ui.components.DoubleBorderCard
 import com.example.ui.components.HeraldicShieldCrest
 import com.example.ui.components.HeraldicTagPill
+import com.example.ui.components.VictoryPetalBurst
 import com.example.ui.theme.ForestEmerald
 import com.example.ui.theme.HeraldicGold
 
@@ -68,14 +74,17 @@ fun TournamentScreen(
     onBack: () -> Unit,
     onPlayMatch: (Int, Int) -> Unit,
     onResolveAiMatch: (Int, Int) -> Unit,
+    onSimulateAllAi: () -> Unit = {},
     onStartNewTournament: (Int, Int) -> Unit,
     onOpenSideEvent: (MiniEventType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
 
     var setupSize by remember(defaultSize) { mutableIntStateOf(defaultSize) }
     var setupHumans by remember(defaultHumans) { mutableIntStateOf(defaultHumans.coerceIn(1, setupSize)) }
+    val hasPendingAiBouts = tournament?.rounds?.flatten()?.any { it.isReady && !it.involvesHuman } == true
 
     Box(
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
@@ -154,6 +163,17 @@ fun TournamentScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text("Generate $setupSize-Knight Bracket")
                             }
+                            if (hasPendingAiBouts) {
+                                OutlinedButton(
+                                    onClick = onSimulateAllAi,
+                                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("sim_all_ai_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Icon(Icons.Default.FastForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Simulate All Ready AI Bouts")
+                                }
+                            }
                         }
                     }
                 }
@@ -179,6 +199,33 @@ fun TournamentScreen(
                                     if (champ.motto.isNotBlank()) {
                                         Text("“${champ.motto}”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
+                                    Spacer(Modifier.height(10.dp))
+                                    OutlinedButton(
+                                        onClick = { ShareScrollGenerator.shareTournamentChampion(context, tournament) },
+                                        modifier = Modifier.height(48.dp).testTag("share_champion_scroll_button"),
+                                        shape = RoundedCornerShape(12.dp),
+                                    ) {
+                                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Share Coronation Scroll")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (tournament.storylineFeed.isNotEmpty()) {
+                        item(key = "storyline_feed") {
+                            DoubleBorderCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Campaign, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Town Crier Chronicle", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                    tournament.storylineFeed.take(4).forEach { line ->
+                                        Text("• $line", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                         }
@@ -203,6 +250,9 @@ fun TournamentScreen(
                     }
                 }
             }
+        }
+        if (tournament?.champion != null) {
+            VictoryPetalBurst(trigger = tournament.champion.id)
         }
     }
 }

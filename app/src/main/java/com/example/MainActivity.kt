@@ -35,6 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.game.AppScreen
 import com.example.game.JoustViewModel
 import com.example.ui.components.AchievementUnlockBanner
+import com.example.ui.screens.ArmoryScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ChronicleScreen
 import com.example.ui.screens.HomeScreen
@@ -169,6 +170,7 @@ fun ToCryAJoustApp(
                             onOpenRoyalCircuit = { viewModel.navigateTo(AppScreen.ROYAL_CIRCUIT) },
                             onStartDailyChallenge = viewModel::startDailyChallenge,
                             onOpenPentathlon = viewModel::startOrOpenPentathlon,
+                            onOpenArmory = { viewModel.navigateTo(AppScreen.ARMORY) },
                             onUpdatePlayerKnight = viewModel::savePlayerKnight,
                             onUpdateClashEffect = viewModel::setClashEffect,
                             onUpdateDifficulty = viewModel::setDifficulty,
@@ -196,6 +198,9 @@ fun ToCryAJoustApp(
                                     chargePace = prefs.chargePace,
                                     arenaTheme = prefs.arenaTheme,
                                     clashEffect = prefs.clashEffect,
+                                    horseCoatA = prefs.horseCoat,
+                                    lanceStyleA = prefs.lanceStyle,
+                                    helmPlumeA = prefs.helmPlume,
                                     ambientEnabled = prefs.ambientEnabled && prefs.soundEnabled,
                                     onBack = viewModel::navigateBack,
                                     onOpenRules = { viewModel.navigateTo(AppScreen.RULES) },
@@ -204,6 +209,8 @@ fun ToCryAJoustApp(
                                     onCycleArenaTheme = viewModel::cycleArenaTheme,
                                     onToggleAmbient = viewModel::toggleAmbient,
                                     onClaimRoyalFavor = viewModel::claimRoyalFavor,
+                                    onSelectOath = viewModel::selectOath,
+                                    onDismissCeremony = viewModel::dismissCeremony,
                                     onSelectTactic = viewModel::selectTactic,
                                     onConfirmHandoff = viewModel::confirmHandoffToB,
                                     onRollKick = viewModel::rollKick,
@@ -238,6 +245,7 @@ fun ToCryAJoustApp(
                             onBack = viewModel::navigateBack,
                             onPlayMatch = viewModel::playTournamentMatch,
                             onResolveAiMatch = viewModel::resolveAiTournamentMatch,
+                            onSimulateAllAi = viewModel::simulateAllReadyAiBouts,
                             onStartNewTournament = viewModel::startNewTournament,
                             onOpenSideEvent = viewModel::openMiniEvents,
                         )
@@ -303,6 +311,14 @@ fun ToCryAJoustApp(
                             onBack = viewModel::navigateBack,
                             onLaunchEvent = viewModel::launchPentathlonEvent,
                             onRestart = viewModel::restartPentathlon,
+                        )
+
+                        AppScreen.ARMORY -> ArmoryScreen(
+                            prefs = prefs,
+                            onBack = viewModel::navigateBack,
+                            onSelectOrBuyHorse = viewModel::selectOrBuyHorse,
+                            onSelectOrBuyLance = viewModel::selectOrBuyLance,
+                            onSelectOrBuyPlume = viewModel::selectOrBuyPlume,
                         )
                     }
                 }

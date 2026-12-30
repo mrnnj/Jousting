@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,16 +73,22 @@ import com.example.R
 import com.example.game.ArenaTheme
 import com.example.game.ChargePace
 import com.example.game.ClashEffect
+import com.example.game.HelmPlume
+import com.example.game.HorseCoat
 import com.example.game.JoustPhase
 import com.example.game.JoustState
+import com.example.game.LanceStyle
 import com.example.game.RiderSlot
 import com.example.game.RiderState
 import com.example.game.TacticCard
+import com.example.game.TournamentOath
 import com.example.ui.components.HeraldicShieldCrest
 import com.example.ui.components.HeraldicTagPill
+import com.example.ui.components.JoustCeremonyCard
 import com.example.ui.components.JoustFieldCanvas
 import com.example.ui.components.ShakeToRollEffect
 import com.example.ui.components.bannerColor
+import com.example.ui.theme.ForestEmerald
 import com.example.ui.theme.HeraldicGold
 import com.example.ui.theme.HeraldicGoldLight
 
@@ -95,6 +102,9 @@ fun JoustScreen(
     chargePace: ChargePace,
     arenaTheme: ArenaTheme,
     clashEffect: ClashEffect = ClashEffect.CLASSIC_WOOD,
+    horseCoatA: HorseCoat = HorseCoat.BAY,
+    lanceStyleA: LanceStyle = LanceStyle.ASH,
+    helmPlumeA: HelmPlume = HelmPlume.TRIM,
     ambientEnabled: Boolean = false,
     onBack: () -> Unit,
     onOpenRules: () -> Unit,
@@ -103,6 +113,8 @@ fun JoustScreen(
     onCycleArenaTheme: () -> Unit,
     onToggleAmbient: () -> Unit = {},
     onClaimRoyalFavor: () -> Unit = {},
+    onSelectOath: (TournamentOath) -> Unit = {},
+    onDismissCeremony: () -> Unit = {},
     onSelectTactic: (RiderSlot, TacticCard) -> Unit,
     onConfirmHandoff: () -> Unit,
     onRollKick: () -> Unit,
@@ -119,7 +131,8 @@ fun JoustScreen(
     val haptics = LocalHapticFeedback.current
     var showLogSheet by remember { mutableStateOf(false) }
 
-    val canShakeRoll = state.phase in setOf(
+    val showCeremony = !state.ceremonyDone && state.currentRun == 1 && state.phase == JoustPhase.SELECT_TACTIC_A
+    val canShakeRoll = !showCeremony && state.phase in setOf(
         JoustPhase.THE_KICK,
         JoustPhase.THE_CHARGE,
         JoustPhase.TASTE_OF_THE_LANCE,
@@ -200,6 +213,7 @@ fun JoustScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .height(36.dp)
                             .clickable(onClick = onCycleChargePace)
                             .testTag("charge_pace_chip"),
@@ -291,13 +305,28 @@ fun JoustScreen(
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            // Active Oath tracker chip
+            if (state.activeOath != TournamentOath.NONE && !showCeremony) {
+                val fulfilled = state.activeOath.isFulfilled(state)
+                Spacer(Modifier.height(4.dp))
+                HeraldicTagPill(
+                    text = if (fulfilled) "✓ ${state.activeOath.title} (+${state.activeOath.bonusFlorins} F)"
+                    else "Oath: ${state.activeOath.goal} (+${state.activeOath.bonusFlorins} F)",
+                    containerColor = if (fulfilled) ForestEmerald.copy(alpha = 0.18f) else HeraldicGold.copy(alpha = 0.16f),
+                    contentColor = if (fulfilled) ForestEmerald else MaterialTheme.colorScheme.secondary,
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
 
             // Living 24-Space Themed Miniature Lists Diorama
             JoustFieldCanvas(
                 state = state,
                 arenaTheme = arenaTheme,
                 clashEffect = clashEffect,
+                horseCoatA = horseCoatA,
+                lanceStyleA = lanceStyleA,
+                helmPlumeA = helmPlumeA,
                 isDark = isDark,
                 verticalMode = verticalFieldMode,
             )
@@ -361,8 +390,15 @@ fun JoustScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // Phase Action Deck
-            AnimatedContent(
+            // Opening Lists Ceremony OR Phase Action Deck
+            if (showCeremony) {
+                JoustCeremonyCard(
+                    state = state,
+                    arenaTheme = arenaTheme,
+                    onSelectOath = onSelectOath,
+                    onStartJoust = onDismissCeremony,
+                )
+            } else AnimatedContent(
                 targetState = state.phase,
                 transitionSpec = {
                     (fadeIn() + slideInVertically { it / 10 })

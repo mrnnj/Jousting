@@ -43,6 +43,7 @@ enum class AppScreen {
     MINI_EVENTS,
     ROYAL_CIRCUIT,
     PENTATHLON,
+    ARMORY,
 }
 
 data class ArcheryState(
@@ -305,7 +306,8 @@ class JoustViewModel(
             AppScreen.CHRONICLE,
             AppScreen.ONLINE_DUELS,
             AppScreen.ROYAL_CIRCUIT,
-            AppScreen.PENTATHLON -> _screen.value = AppScreen.HOME
+            AppScreen.PENTATHLON,
+            AppScreen.ARMORY -> _screen.value = AppScreen.HOME
         }
     }
 
@@ -624,6 +626,69 @@ class JoustViewModel(
         }
     }
 
+    fun selectOath(oath: TournamentOath) {
+        _joustState.update { it?.copy(activeOath = oath) }
+        soundEngine.playCardSnap()
+        vibrateLight()
+    }
+
+    fun dismissCeremony() {
+        _joustState.update { it?.copy(ceremonyDone = true) }
+        soundEngine.playFanfare()
+        vibrateMedium()
+    }
+
+    fun selectOrBuyHorse(horse: HorseCoat) {
+        val p = prefs.value
+        val unlocked = ArmoryCatalog.isUnlocked(horse.id, horse.cost, p.unlockedGearIds)
+        if (unlocked) {
+            viewModelScope.launch {
+                prefsRepo.saveArmoryState(p.florins, p.unlockedGearIds, horse, p.lanceStyle, p.helmPlume)
+            }
+            soundEngine.playCardSnap()
+        } else if (p.florins >= horse.cost) {
+            viewModelScope.launch {
+                prefsRepo.saveArmoryState(p.florins - horse.cost, p.unlockedGearIds + horse.id, horse, p.lanceStyle, p.helmPlume)
+            }
+            soundEngine.playRoyalFavorChime()
+            _cloudMessage.value = "Unlocked ${horse.label}!"
+        }
+    }
+
+    fun selectOrBuyLance(lance: LanceStyle) {
+        val p = prefs.value
+        val unlocked = ArmoryCatalog.isUnlocked(lance.id, lance.cost, p.unlockedGearIds)
+        if (unlocked) {
+            viewModelScope.launch {
+                prefsRepo.saveArmoryState(p.florins, p.unlockedGearIds, p.horseCoat, lance, p.helmPlume)
+            }
+            soundEngine.playCardSnap()
+        } else if (p.florins >= lance.cost) {
+            viewModelScope.launch {
+                prefsRepo.saveArmoryState(p.florins - lance.cost, p.unlockedGearIds + lance.id, p.horseCoat, lance, p.helmPlume)
+            }
+            soundEngine.playRoyalFavorChime()
+            _cloudMessage.value = "Unlocked ${lance.label}!"
+        }
+    }
+
+    fun selectOrBuyPlume(plume: HelmPlume) {
+        val p = prefs.value
+        val unlocked = ArmoryCatalog.isUnlocked(plume.id, plume.cost, p.unlockedGearIds)
+        if (unlocked) {
+            viewModelScope.launch {
+                prefsRepo.saveArmoryState(p.florins, p.unlockedGearIds, p.horseCoat, p.lanceStyle, plume)
+            }
+            soundEngine.playCardSnap()
+        } else if (p.florins >= plume.cost) {
+            viewModelScope.launch {
+                prefsRepo.saveArmoryState(p.florins - plume.cost, p.unlockedGearIds + plume.id, p.horseCoat, p.lanceStyle, plume)
+            }
+            soundEngine.playRoyalFavorChime()
+            _cloudMessage.value = "Unlocked ${plume.label}!"
+        }
+    }
+
     // --- Joust Launch ---
 
     fun startQuickJoustVsAi() {
@@ -918,16 +983,32 @@ class JoustViewModel(
 
             // Update Royal Circuit boss victory progression
             val bossId = finished.circuitBossId
+            val newlyDefeatedBoss = bossId != null && outcome == "WIN" && bossId !in prefs.value.defeatedBossIds
             if (bossId != null && outcome == "WIN") {
                 val updatedBosses = prefs.value.defeatedBossIds + bossId
                 viewModelScope.launch {
                     prefsRepo.saveDefeatedBossIds(updatedBosses)
                     val boss = RoyalCircuitCatalog.byId(bossId)
-                    if (boss != null && bossId !in prefs.value.defeatedBossIds) {
+                    if (boss != null && newlyDefeatedBoss) {
                         _cloudMessage.value = "Circuit Champion Defeated! +${boss.rewardLabel}"
                     }
                 }
             }
+
+            // Award Tourney Florins (including fulfilled Chivalric Oath bonus!)
+            val oathBonus = if (finished.activeOath.isFulfilled(finished)) finished.activeOath.bonusFlorins else 0
+            val florinsEarned = ArmoryCatalog.joustFlorinReward(
+                outcome = outcome,
+                brokenLances = finished.riderA.brokenLances,
+                wasUnhorsing = wasUnhorsing,
+                wonTournament = wonTournament,
+                isDailyChallenge = finished.isDailyChallenge,
+                circuitBossDefeatedNow = newlyDefeatedBoss,
+                oathFulfilledBonus = oathBonus,
+            )
+            _joustState.update { it?.copy(lastFlorinsEarned = florinsEarned) }
+            val nextFlorins = prefs.value.florins + florinsEarned
+            viewModelScope.launch { prefsRepo.saveFlorins(nextFlorins) }
 
             // Update Daily Challenge completion & streak
             if (finished.isDailyChallenge && outcome == "WIN") {
@@ -1144,6 +1225,22 @@ class JoustViewModel(
         soundEngine.playLanceBreak()
     }
 
+    fun simulateAllReadyAiBouts() {
+        var safety = 0
+        while (safety < 32) {
+            val tourney = _tournament.value ?: break
+            val nextMatch = tourney.rounds.flatten().firstOrNull { it.isReady && !it.involvesHuman } ?: break
+            val a = nextMatch.knightA ?: break
+            val b = nextMatch.knightB ?: break
+            val isFinal = nextMatch.roundIndex == tourney.rounds.lastIndex
+            val maxRuns = if (isFinal && tourney.houseRules.fiveRunFinals) 5 else JoustEngine.MAX_RUNS
+            val sim = engine.simulateBout(a, b, tourney.difficulty, maxRuns, tourney.houseRules)
+            recordTournamentResult(nextMatch.roundIndex to nextMatch.matchIndex, sim)
+            safety++
+        }
+        soundEngine.playCrowdCheer()
+    }
+
     private fun recordTournamentResult(coords: Pair<Int, Int>, finished: JoustState): Boolean {
         val tourney = _tournament.value ?: return false
         val (rIdx, mIdx) = coords
@@ -1157,12 +1254,19 @@ class JoustViewModel(
                 else finished.riderB.profile
             }
         }
+        val losingProfile = if (winningProfile.id == finished.riderA.profile.id) finished.riderB.profile else finished.riderA.profile
         val note = when (finished.result?.reason) {
             FinishReason.UNHORSED -> "Unhorsed!"
             FinishReason.DISQUALIFIED -> "Disqualified"
             FinishReason.TIE_BREAKER_BRUISES -> "Bruise tie-break"
             FinishReason.HONORABLE_DRAW, FinishReason.DOUBLE_UNHORSED -> "Tie (lances)"
             else -> "${finished.riderA.score}–${finished.riderB.score}"
+        }
+        val headline = when {
+            rIdx == tourney.rounds.lastIndex -> "CROWNED: ${winningProfile.name} defeats ${losingProfile.name} in the Grand Final!"
+            finished.result?.reason == FinishReason.UNHORSED -> "STUNNER: ${winningProfile.name} unhorsed ${losingProfile.name}!"
+            finished.riderA.brokenLances + finished.riderB.brokenLances >= 3 -> "SPLINTERS FLY: ${winningProfile.name} outlasted ${losingProfile.name} ($note)."
+            else -> "${tourney.roundLabel(rIdx)}: ${winningProfile.name} topped ${losingProfile.name} ($note)."
         }
 
         val mutableRounds = tourney.rounds.map { it.toMutableList() }.toMutableList()
@@ -1189,6 +1293,7 @@ class JoustViewModel(
         _tournament.value = tourney.copy(
             rounds = mutableRounds,
             champion = newChampion,
+            storylineFeed = (listOf(headline) + tourney.storylineFeed).take(8),
         )
         return newChampion != null && newChampion.id == "tk_0"
     }
@@ -1530,6 +1635,7 @@ class JoustViewModel(
             if (outcome == "WIN") {
                 soundEngine.playVictoryFanfare()
                 viewModelScope.launch {
+                    prefsRepo.saveFlorins(prefs.value.florins + 20)
                     prefsRepo.incrementMiniEventWin(isArchery = true)
                     persistAndEvaluateAchievements(
                         transform = { curStats -> curStats.copy(goldAims = curStats.goldAims + if (precisionBonus > 0) 1 else 0) },
@@ -1694,6 +1800,7 @@ class JoustViewModel(
                 soundEngine.playVictoryFanfare()
                 val nextFootWins = prefs.value.footCombatWins + 1
                 viewModelScope.launch {
+                    prefsRepo.saveFlorins(prefs.value.florins + 20)
                     prefsRepo.incrementMiniEventWin(isArchery = false)
                     persistAndEvaluateAchievements(
                         transform = { it },

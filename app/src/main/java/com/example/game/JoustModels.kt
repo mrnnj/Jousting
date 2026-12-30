@@ -218,6 +218,10 @@ data class JoustState(
     val isDailyChallenge: Boolean = false,
     val isPentathlonBout: Boolean = false,
     val rivalRosterId: String? = null,
+    val activeOath: TournamentOath = TournamentOath.NONE,
+    val kicksWonA: Int = 0,
+    val lastFlorinsEarned: Int = 0,
+    val ceremonyDone: Boolean = false,
 ) {
     fun rider(slot: RiderSlot): RiderState = if (slot == RiderSlot.A) riderA else riderB
 
@@ -255,6 +259,7 @@ data class TournamentState(
     val champion: KnightProfile? = null,
     val difficulty: AiDifficulty = AiDifficulty.KNIGHT,
     val houseRules: HouseRules = HouseRules(),
+    val storylineFeed: List<String> = emptyList(),
 ) {
     fun matchAt(roundIndex: Int, matchIndex: Int): TournamentMatch? =
         rounds.getOrNull(roundIndex)?.getOrNull(matchIndex)

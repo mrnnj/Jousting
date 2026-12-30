@@ -61,9 +61,12 @@ import com.example.R
 import com.example.game.ArenaTheme
 import com.example.game.BlowType
 import com.example.game.ClashEffect
+import com.example.game.HelmPlume
+import com.example.game.HorseCoat
 import com.example.game.JoustEngine
 import com.example.game.JoustPhase
 import com.example.game.JoustState
+import com.example.game.LanceStyle
 import com.example.game.WeatherKind
 import com.example.ui.theme.HeraldicGold
 import com.example.ui.theme.HeraldicGoldLight
@@ -84,6 +87,9 @@ fun JoustFieldCanvas(
     state: JoustState,
     arenaTheme: ArenaTheme = ArenaTheme.ROYAL_LISTS,
     clashEffect: ClashEffect = ClashEffect.CLASSIC_WOOD,
+    horseCoatA: HorseCoat = HorseCoat.BAY,
+    lanceStyleA: LanceStyle = LanceStyle.ASH,
+    helmPlumeA: HelmPlume = HelmPlume.TRIM,
     isDark: Boolean = isSystemInDarkTheme(),
     verticalMode: Boolean = false,
     modifier: Modifier = Modifier,
@@ -447,6 +453,9 @@ fun JoustFieldCanvas(
                             isCharging = isCharging,
                             wave = wavePhase,
                             nearContact = nearContact,
+                            horseCoat = horseCoatA,
+                            lanceStyle = lanceStyleA,
+                            helmPlume = helmPlumeA,
                         )
                         drawDetailedKnightMiniature(
                             center = Offset(bx, botLaneY + laneH * 0.50f),
@@ -458,6 +467,8 @@ fun JoustFieldCanvas(
                             isCharging = isCharging,
                             wave = wavePhase,
                             nearContact = nearContact,
+                            horseCoat = HorseCoat.DAPPLE,
+                            lanceStyle = if (state.circuitBossId != null) LanceStyle.GILDED else LanceStyle.ASH,
                         )
 
                         // Live atmospheric weather overlay + clash shockwave/splinters

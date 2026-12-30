@@ -221,6 +221,7 @@ class JoustEngine(
                 kickWasTie = false,
                 activeChargeRider = winner,
                 phase = JoustPhase.THE_CHARGE,
+                kicksWonA = if (winner == RiderSlot.A) next.kicksWonA + 1 else next.kicksWonA,
                 heraldCallout = "$winnerName wins the kick and spurs ahead!",
             ).appendLog("$winnerName wins the Kick and charges first!", isHighlight = true)
         }

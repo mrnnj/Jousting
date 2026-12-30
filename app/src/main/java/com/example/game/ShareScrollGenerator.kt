@@ -161,6 +161,80 @@ object ShareScrollGenerator {
         c.drawPath(path, stroke)
     }
 
+    fun shareTournamentChampion(context: Context, tournament: TournamentState) {
+        val champ = tournament.champion ?: return
+        val w = 1080
+        val h = 1350
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.parseColor("#F7F0E1"))
+        val goldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#B8860B")
+            style = Paint.Style.STROKE
+            strokeWidth = 12f
+        }
+        val crimsonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#8E1B24")
+            style = Paint.Style.STROKE
+            strokeWidth = 4f
+        }
+        c.drawRoundRect(RectF(42f, 42f, w - 42f, h - 42f), 28f, 28f, goldPaint)
+        c.drawRoundRect(RectF(62f, 62f, w - 62f, h - 62f), 20f, 20f, crimsonPaint)
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#8E1B24")
+            textSize = 62f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#B8860B")
+            textSize = 36f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#261D17")
+            textSize = 72f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#5F5145")
+            textSize = 32f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
+            textAlign = Paint.Align.CENTER
+        }
+
+        c.drawText("TO CRY A JOUST", w / 2f, 185f, titlePaint)
+        c.drawText("${tournament.size}-KNIGHT GRAND TOURNAMENT", w / 2f, 250f, labelPaint)
+        drawScrollShield(c, w / 2f, 520f, 190f, heraldryHex(champ.heraldry))
+        c.drawText("CROWNED CHAMPION", w / 2f, 790f, labelPaint)
+        c.drawText(champ.name, w / 2f, 890f, namePaint)
+        if (champ.motto.isNotBlank()) {
+            c.drawText("“${champ.motto}”", w / 2f, 960f, subPaint)
+        }
+        val topStory = tournament.storylineFeed.firstOrNull().orEmpty()
+        if (topStory.isNotBlank()) {
+            c.drawText(topStory.take(50), w / 2f, 1090f, subPaint)
+        }
+        c.drawText("Original Tabletop Rules v2.0 · Crookedhead Games", w / 2f, 1255f, subPaint)
+
+        val dir = File(context.cacheDir, "scrolls").apply { mkdirs() }
+        val file = File(dir, "champion_scroll_${System.currentTimeMillis()}.png")
+        FileOutputStream(file).use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 95, out) }
+        bmp.recycle()
+
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, "${champ.name} conquered the ${tournament.size}-Knight Grand Tournament in To Cry a Joust!")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(shareIntent, "Share Coronation Scroll"))
+    }
+
     private fun heraldryHex(h: KnightHeraldry): String = when (h) {
         KnightHeraldry.CRIMSON -> "#B3261E"
         KnightHeraldry.SAPPHIRE -> "#1D4E89"

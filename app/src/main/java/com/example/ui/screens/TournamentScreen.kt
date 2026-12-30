@@ -172,7 +172,7 @@ fun TournamentScreen(
                                 ) {
                                     Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = HeraldicGold, modifier = Modifier.size(44.dp))
                                     Spacer(Modifier.height(6.dp))
-                                    HeraldicShieldCrest(heraldry = champ.heraldry, pattern = champ.pattern, size = 56.dp)
+                                    HeraldicShieldCrest(heraldry = champ.heraldry, pattern = champ.pattern, coatOfArms = champ.resolvedCoatOfArms, size = 64.dp)
                                     Spacer(Modifier.height(8.dp))
                                     Text("TOURNAMENT CHAMPION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                                     Text(champ.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
@@ -292,7 +292,7 @@ private fun TournamentMatchCard(
 private fun KnightBracketRow(knight: KnightProfile?, isWinner: Boolean, score: Int?) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (knight != null) {
-            HeraldicShieldCrest(heraldry = knight.heraldry, pattern = knight.pattern, size = 28.dp)
+            HeraldicShieldCrest(heraldry = knight.heraldry, pattern = knight.pattern, coatOfArms = knight.resolvedCoatOfArms, size = 30.dp)
             Spacer(Modifier.width(8.dp))
             Text(
                 text = knight.name + if (knight.isHuman) " ★" else "",

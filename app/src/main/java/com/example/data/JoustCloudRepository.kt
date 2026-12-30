@@ -207,6 +207,7 @@ class JoustCloudRepository(private val db: FirebaseFirestore) {
                     "tournamentsWon" to 0L,
                     "renown" to 0L,
                     "activeTitle" to "Novice Rider",
+                    "coatOfArms" to prefs.playerCoatOfArms.encode().take(96),
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
@@ -217,6 +218,7 @@ class JoustCloudRepository(private val db: FirebaseFirestore) {
                         knightName = safeName,
                         heraldryId = prefs.playerHeraldry.id,
                         shieldPattern = prefs.playerPattern.id,
+                        coatOfArms = prefs.playerCoatOfArms.encode().take(96),
                         activeTitle = "Novice Rider",
                     )
                 )
@@ -236,12 +238,14 @@ class JoustCloudRepository(private val db: FirebaseFirestore) {
         pattern: ShieldPattern,
         motto: String,
         trait: KnightTrait,
+        coatOfArmsEncoded: String = "",
     ): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         val path = "users/$uid"
         return try {
             val safeName = name.trim().take(24).ifBlank { heraldry.defaultName }
             val safeMotto = motto.trim().take(48)
+            val safeArms = coatOfArmsEncoded.take(96)
             val docRef = db.collection("users").document(uid)
             val snap = docRef.get().await()
             if (snap.exists()) {
@@ -252,11 +256,12 @@ class JoustCloudRepository(private val db: FirebaseFirestore) {
                         "shieldPattern" to pattern.id,
                         "motto" to safeMotto,
                         "traitId" to trait.id,
+                        "coatOfArms" to safeArms,
                         "updatedAt" to FieldValue.serverTimestamp(),
                     )
                 ).await()
                 val updated = snap.toObject(CloudUserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                    ?.copy(knightName = safeName, heraldryId = heraldry.id, shieldPattern = pattern.id)
+                    ?.copy(knightName = safeName, heraldryId = heraldry.id, shieldPattern = pattern.id, coatOfArms = safeArms)
                 if (updated != null) syncLeaderboard(updated)
             } else {
                 ensureProfileExists(
@@ -423,6 +428,7 @@ class JoustCloudRepository(private val db: FirebaseFirestore) {
                     "knightName" to profile.knightName.take(24).ifBlank { "Sir Aldric" },
                     "heraldryId" to profile.heraldryId,
                     "shieldPattern" to profile.shieldPattern,
+                    "coatOfArms" to profile.coatOfArms.take(96),
                     "activeTitle" to profile.activeTitle.take(36).ifBlank { "Novice Rider" },
                     "wins" to profile.wins,
                     "joustsPlayed" to profile.joustsPlayed,
@@ -441,6 +447,7 @@ class JoustCloudRepository(private val db: FirebaseFirestore) {
                     "knightName" to profile.knightName.take(24).ifBlank { "Sir Aldric" },
                     "heraldryId" to profile.heraldryId,
                     "shieldPattern" to profile.shieldPattern,
+                    "coatOfArms" to profile.coatOfArms.take(96),
                     "activeTitle" to profile.activeTitle.take(36).ifBlank { "Novice Rider" },
                     "wins" to profile.wins,
                     "joustsPlayed" to profile.joustsPlayed,
@@ -573,6 +580,26 @@ class JoustCloudRepository(private val db: FirebaseFirestore) {
             db.collection("duels").document(duel.id).update(
                 mapOf(
                     field to tactic.name,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun sendDuelEmote(duel: OnlineDuel, emote: com.example.game.DuelEmote): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val path = "duels/${duel.id}"
+        return try {
+            val field = if (duel.hostUid == uid) "hostEmote" else "guestEmote"
+            db.collection("duels").document(duel.id).update(
+                mapOf(
+                    field to emote.id,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
             ).await()

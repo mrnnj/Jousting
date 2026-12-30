@@ -148,6 +148,7 @@ data class CloudUserProfile(
     val tournamentsWon: Long = 0L,
     val renown: Long = 0L,
     val activeTitle: String = "Novice Rider",
+    val coatOfArms: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
@@ -159,6 +160,7 @@ data class LeaderboardEntry(
     val knightName: String = "",
     val heraldryId: String = KnightHeraldry.CRIMSON.id,
     val shieldPattern: String = ShieldPattern.STRIPE.id,
+    val coatOfArms: String = "",
     val activeTitle: String = "Novice Rider",
     val wins: Long = 0L,
     val joustsPlayed: Long = 0L,
@@ -217,6 +219,8 @@ data class OnlineDuel(
     val failuresB: Long = 0L,
     val winnerUid: String = "",
     val lastNote: String = "",
+    val hostEmote: String = "",
+    val guestEmote: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
@@ -236,3 +240,27 @@ enum class FootMove(val label: String, val rule: String) {
         FEINT -> other == PARRY
     }
 }
+
+enum class FootWeapon(val id: String, val label: String, val perk: String) {
+    LONGSWORD("longsword", "Longsword", "Balanced · Classic dueling steel"),
+    MACE("mace", "War Mace", "Crushes Parry · +1 dmg on Slash vs Parry"),
+    HALBERD("halberd", "Halberd", "Long Reach · +1 bonus clash on tiebreaker");
+
+    companion object {
+        fun fromId(raw: String?): FootWeapon =
+            entries.firstOrNull { it.id == raw } ?: LONGSWORD
+    }
+}
+
+enum class DuelEmote(val id: String, val label: String) {
+    WELL_STRUCK("WELL_STRUCK", "Well struck!"),
+    TO_THE_TILT("TO_THE_TILT", "To the tilt!"),
+    FAIR_BOUT("FAIR_BOUT", "Fair bout!"),
+    REMATCH("REMATCH", "Rematch?");
+
+    companion object {
+        fun fromId(raw: String?): DuelEmote? =
+            entries.firstOrNull { it.id == raw }
+    }
+}
+

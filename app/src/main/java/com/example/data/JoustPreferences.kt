@@ -7,10 +7,15 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.game.AiDifficulty
+import com.example.game.ArenaTheme
 import com.example.game.ChargePace
+import com.example.game.ClashEffect
+import com.example.game.CoatOfArms
 import com.example.game.HouseRules
 import com.example.game.KnightHeraldry
 import com.example.game.KnightTrait
+import com.example.game.LocalAchievementStats
+import com.example.game.SavedLocalKnight
 import com.example.game.ShieldPattern
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -23,6 +28,7 @@ data class UserPrefs(
     val playerPattern: ShieldPattern = ShieldPattern.STRIPE,
     val playerMotto: String = "Honor Above All",
     val playerTrait: KnightTrait = KnightTrait.NONE,
+    val playerCoatOfArms: CoatOfArms = CoatOfArms.defaultFor(KnightHeraldry.CRIMSON, ShieldPattern.STRIPE),
     val opponentHeraldry: KnightHeraldry = KnightHeraldry.SAPPHIRE,
     val opponentName: String = KnightHeraldry.SAPPHIRE.defaultName,
     val difficulty: AiDifficulty = AiDifficulty.KNIGHT,
@@ -34,6 +40,16 @@ data class UserPrefs(
     val houseRules: HouseRules = HouseRules(),
     val tournamentSize: Int = 4,
     val partyHumanCount: Int = 1,
+    val arenaTheme: ArenaTheme = ArenaTheme.ROYAL_LISTS,
+    val localRoster: List<SavedLocalKnight> = emptyList(),
+    val archeryWins: Int = 0,
+    val footCombatWins: Int = 0,
+    val achievementStats: LocalAchievementStats = LocalAchievementStats(),
+    val defeatedBossIds: Set<String> = emptySet(),
+    val clashEffect: ClashEffect = ClashEffect.CLASSIC_WOOD,
+    val ambientEnabled: Boolean = false,
+    val dailyCompletedDate: String = "",
+    val dailyStreak: Int = 0,
 )
 
 class JoustPreferences(private val context: Context) {
@@ -43,6 +59,7 @@ class JoustPreferences(private val context: Context) {
         val PLAYER_PATTERN = stringPreferencesKey("player_pattern")
         val PLAYER_MOTTO = stringPreferencesKey("player_motto")
         val PLAYER_TRAIT = stringPreferencesKey("player_trait")
+        val PLAYER_COAT_OF_ARMS = stringPreferencesKey("player_coat_of_arms")
         val OPPONENT_NAME = stringPreferencesKey("opponent_name")
         val OPPONENT_HERALDRY = stringPreferencesKey("opponent_heraldry")
         val DIFFICULTY = stringPreferencesKey("difficulty")
@@ -56,6 +73,26 @@ class JoustPreferences(private val context: Context) {
         val FIVE_RUN_FINALS = booleanPreferencesKey("five_run_finals")
         val TOURNEY_SIZE = intPreferencesKey("tourney_size")
         val PARTY_HUMANS = intPreferencesKey("party_humans")
+        val ARENA_THEME = stringPreferencesKey("arena_theme")
+        val LOCAL_ROSTER = stringPreferencesKey("local_roster")
+        val ARCHERY_WINS = intPreferencesKey("archery_wins")
+        val FOOT_WINS = intPreferencesKey("foot_combat_wins")
+        val ACH_WINS = intPreferencesKey("ach_local_wins")
+        val ACH_BROKEN = intPreferencesKey("ach_local_broken")
+        val ACH_UNHORSED = intPreferencesKey("ach_local_unhorsed")
+        val ACH_BEST_STREAK = intPreferencesKey("ach_best_streak")
+        val ACH_CUR_STREAK = intPreferencesKey("ach_cur_streak")
+        val ACH_TOURNEYS = intPreferencesKey("ach_local_tourneys")
+        val ACH_TACTICS = intPreferencesKey("ach_local_tactics")
+        val ACH_CLEAN_SWEEPS = intPreferencesKey("ach_clean_sweeps")
+        val ACH_GOLD_AIMS = intPreferencesKey("ach_gold_aims")
+        val ACH_ARENAS = stringPreferencesKey("ach_arenas_played")
+        val ACH_UNLOCKED = stringPreferencesKey("ach_unlocked_ids")
+        val DEFEATED_BOSSES = stringPreferencesKey("circuit_defeated_bosses")
+        val CLASH_EFFECT = stringPreferencesKey("clash_effect")
+        val AMBIENT_ENABLED = booleanPreferencesKey("ambient_enabled")
+        val DAILY_DATE = stringPreferencesKey("daily_completed_date")
+        val DAILY_STREAK = intPreferencesKey("daily_streak")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.joustDataStore.data.map { p ->
@@ -74,6 +111,7 @@ class JoustPreferences(private val context: Context) {
             playerPattern = ShieldPattern.fromId(p[Keys.PLAYER_PATTERN]),
             playerMotto = p[Keys.PLAYER_MOTTO] ?: "Honor Above All",
             playerTrait = KnightTrait.fromId(p[Keys.PLAYER_TRAIT]),
+            playerCoatOfArms = CoatOfArms.decode(p[Keys.PLAYER_COAT_OF_ARMS], pHeraldry, ShieldPattern.fromId(p[Keys.PLAYER_PATTERN])),
             opponentName = p[Keys.OPPONENT_NAME]?.takeIf { it.isNotBlank() } ?: oHeraldry.defaultName,
             opponentHeraldry = oHeraldry,
             difficulty = diff,
@@ -89,6 +127,28 @@ class JoustPreferences(private val context: Context) {
             ),
             tournamentSize = (p[Keys.TOURNEY_SIZE] ?: 4).let { if (it in listOf(4, 8, 16)) it else 4 },
             partyHumanCount = (p[Keys.PARTY_HUMANS] ?: 1).coerceIn(1, 8),
+            arenaTheme = ArenaTheme.fromId(p[Keys.ARENA_THEME]),
+            localRoster = SavedLocalKnight.decodeList(p[Keys.LOCAL_ROSTER]),
+            archeryWins = p[Keys.ARCHERY_WINS] ?: 0,
+            footCombatWins = p[Keys.FOOT_WINS] ?: 0,
+            achievementStats = LocalAchievementStats(
+                localWins = p[Keys.ACH_WINS] ?: 0,
+                localBrokenLances = p[Keys.ACH_BROKEN] ?: 0,
+                localUnhorsings = p[Keys.ACH_UNHORSED] ?: 0,
+                localBestStreak = p[Keys.ACH_BEST_STREAK] ?: 0,
+                localCurrentStreak = p[Keys.ACH_CUR_STREAK] ?: 0,
+                localTournamentsWon = p[Keys.ACH_TOURNEYS] ?: 0,
+                localTacticRuns = p[Keys.ACH_TACTICS] ?: 0,
+                cleanSweeps = p[Keys.ACH_CLEAN_SWEEPS] ?: 0,
+                goldAims = p[Keys.ACH_GOLD_AIMS] ?: 0,
+                arenasPlayed = LocalAchievementStats.decodeSet(p[Keys.ACH_ARENAS]),
+                unlockedBadgeIds = LocalAchievementStats.decodeSet(p[Keys.ACH_UNLOCKED]),
+            ),
+            defeatedBossIds = LocalAchievementStats.decodeSet(p[Keys.DEFEATED_BOSSES]),
+            clashEffect = ClashEffect.fromId(p[Keys.CLASH_EFFECT]),
+            ambientEnabled = p[Keys.AMBIENT_ENABLED] ?: false,
+            dailyCompletedDate = p[Keys.DAILY_DATE] ?: "",
+            dailyStreak = p[Keys.DAILY_STREAK] ?: 0,
         )
     }
 
@@ -98,13 +158,16 @@ class JoustPreferences(private val context: Context) {
         pattern: ShieldPattern,
         motto: String,
         trait: KnightTrait,
+        coatOfArms: CoatOfArms? = null,
     ) {
+        val resolvedArms = coatOfArms ?: CoatOfArms.defaultFor(heraldry, pattern)
         context.joustDataStore.edit {
             it[Keys.PLAYER_NAME] = name.trim().take(24).ifBlank { heraldry.defaultName }
             it[Keys.PLAYER_HERALDRY] = heraldry.id
             it[Keys.PLAYER_PATTERN] = pattern.id
             it[Keys.PLAYER_MOTTO] = motto.trim().take(48)
             it[Keys.PLAYER_TRAIT] = trait.id
+            it[Keys.PLAYER_COAT_OF_ARMS] = resolvedArms.encode()
         }
     }
 
@@ -157,6 +220,56 @@ class JoustPreferences(private val context: Context) {
                 false -> "light"
                 null -> "system"
             }
+        }
+    }
+
+    suspend fun saveArenaTheme(theme: ArenaTheme) {
+        context.joustDataStore.edit { it[Keys.ARENA_THEME] = theme.id }
+    }
+
+    suspend fun saveLocalRoster(roster: List<SavedLocalKnight>) {
+        context.joustDataStore.edit { it[Keys.LOCAL_ROSTER] = SavedLocalKnight.encodeList(roster) }
+    }
+
+    suspend fun incrementMiniEventWin(isArchery: Boolean) {
+        context.joustDataStore.edit {
+            if (isArchery) it[Keys.ARCHERY_WINS] = (it[Keys.ARCHERY_WINS] ?: 0) + 1
+            else it[Keys.FOOT_WINS] = (it[Keys.FOOT_WINS] ?: 0) + 1
+        }
+    }
+
+    suspend fun saveAchievementStats(stats: LocalAchievementStats) {
+        context.joustDataStore.edit {
+            it[Keys.ACH_WINS] = stats.localWins
+            it[Keys.ACH_BROKEN] = stats.localBrokenLances
+            it[Keys.ACH_UNHORSED] = stats.localUnhorsings
+            it[Keys.ACH_BEST_STREAK] = stats.localBestStreak
+            it[Keys.ACH_CUR_STREAK] = stats.localCurrentStreak
+            it[Keys.ACH_TOURNEYS] = stats.localTournamentsWon
+            it[Keys.ACH_TACTICS] = stats.localTacticRuns
+            it[Keys.ACH_CLEAN_SWEEPS] = stats.cleanSweeps
+            it[Keys.ACH_GOLD_AIMS] = stats.goldAims
+            it[Keys.ACH_ARENAS] = LocalAchievementStats.encodeSet(stats.arenasPlayed)
+            it[Keys.ACH_UNLOCKED] = LocalAchievementStats.encodeSet(stats.unlockedBadgeIds)
+        }
+    }
+
+    suspend fun saveDefeatedBossIds(ids: Set<String>) {
+        context.joustDataStore.edit { it[Keys.DEFEATED_BOSSES] = LocalAchievementStats.encodeSet(ids) }
+    }
+
+    suspend fun saveClashEffect(effect: ClashEffect) {
+        context.joustDataStore.edit { it[Keys.CLASH_EFFECT] = effect.id }
+    }
+
+    suspend fun toggleAmbient(enabled: Boolean) {
+        context.joustDataStore.edit { it[Keys.AMBIENT_ENABLED] = enabled }
+    }
+
+    suspend fun saveDailyCompletion(dateKey: String, streak: Int) {
+        context.joustDataStore.edit {
+            it[Keys.DAILY_DATE] = dateKey
+            it[Keys.DAILY_STREAK] = streak
         }
     }
 }

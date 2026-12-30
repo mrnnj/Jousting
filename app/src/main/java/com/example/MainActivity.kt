@@ -27,19 +27,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.game.AppScreen
 import com.example.game.JoustViewModel
+import com.example.ui.components.AchievementUnlockBanner
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ChronicleScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.JoustScreen
 import com.example.ui.screens.MiniEventsScreen
 import com.example.ui.screens.OnlineDuelsScreen
+import com.example.ui.screens.PentathlonScreen
 import com.example.ui.screens.ResultScreen
+import com.example.ui.screens.RoyalCircuitScreen
 import com.example.ui.screens.RulesScreen
 import com.example.ui.screens.TournamentScreen
 import com.example.ui.screens.signOutKnight
@@ -113,7 +117,13 @@ fun ToCryAJoustApp(
     val archery by viewModel.archeryState.collectAsStateWithLifecycle()
     val foot by viewModel.footCombatState.collectAsStateWithLifecycle()
     val activeMiniEvent by viewModel.activeMiniEvent.collectAsStateWithLifecycle()
+    val pentathlon by viewModel.pentathlonState.collectAsStateWithLifecycle()
     val cloudMessage by viewModel.cloudMessage.collectAsStateWithLifecycle()
+    val badgeProgress by viewModel.badgeProgress.collectAsStateWithLifecycle()
+    val chronicleInitialTab by viewModel.chronicleInitialTab.collectAsStateWithLifecycle()
+    val unlockToast by viewModel.unlockToast.collectAsStateWithLifecycle()
+    val lastMatchUnlockedBadges by viewModel.lastMatchUnlockedBadges.collectAsStateWithLifecycle()
+    val earnedBadgesCount = remember(badgeProgress) { badgeProgress.count { it.unlocked } }
 
     LaunchedEffect(cloudMessage) {
         val msg = cloudMessage
@@ -147,18 +157,31 @@ fun ToCryAJoustApp(
                             cloudProfile = cloudProfile,
                             isDark = isDark,
                             hasActiveTournament = tournament != null && tournament?.champion == null,
+                            earnedBadgesCount = earnedBadgesCount,
+                            totalBadgesCount = badgeProgress.size,
                             onStartAiJoust = viewModel::startQuickJoustVsAi,
                             onStartPassAndPlay = viewModel::startPassAndPlay,
                             onOpenTournament = { viewModel.navigateTo(AppScreen.TOURNAMENT) },
                             onOpenOnlineDuels = { viewModel.navigateTo(AppScreen.ONLINE_DUELS) },
-                            onOpenChronicle = { viewModel.navigateTo(AppScreen.CHRONICLE) },
+                            onOpenChronicle = { viewModel.openChronicle(0) },
+                            onOpenBadges = { viewModel.openChronicle(1) },
                             onOpenMiniEvents = viewModel::openMiniEvents,
+                            onOpenRoyalCircuit = { viewModel.navigateTo(AppScreen.ROYAL_CIRCUIT) },
+                            onStartDailyChallenge = viewModel::startDailyChallenge,
+                            onOpenPentathlon = viewModel::startOrOpenPentathlon,
                             onUpdatePlayerKnight = viewModel::savePlayerKnight,
+                            onUpdateClashEffect = viewModel::setClashEffect,
                             onUpdateDifficulty = viewModel::setDifficulty,
+                            onUpdateArenaTheme = viewModel::setArenaTheme,
                             onUpdateHouseRules = viewModel::setHouseRules,
+                            onSaveCurrentToRoster = viewModel::saveCurrentToRoster,
+                            onEquipRosterKnight = viewModel::equipRosterKnight,
+                            onDuelRosterKnight = viewModel::startPassAndPlayWithRosterKnight,
+                            onDeleteRosterKnight = viewModel::deleteRosterKnight,
                             onOpenRules = { viewModel.navigateTo(AppScreen.RULES) },
                             onToggleHaptics = viewModel::toggleHaptics,
                             onToggleSound = viewModel::toggleSound,
+                            onToggleAmbient = viewModel::toggleAmbient,
                             onToggleTheme = { viewModel.toggleDarkTheme(isDark) },
                         )
 
@@ -171,10 +194,16 @@ fun ToCryAJoustApp(
                                     hapticsEnabled = prefs.hapticsEnabled,
                                     verticalFieldMode = prefs.verticalFieldMode,
                                     chargePace = prefs.chargePace,
+                                    arenaTheme = prefs.arenaTheme,
+                                    clashEffect = prefs.clashEffect,
+                                    ambientEnabled = prefs.ambientEnabled && prefs.soundEnabled,
                                     onBack = viewModel::navigateBack,
                                     onOpenRules = { viewModel.navigateTo(AppScreen.RULES) },
                                     onToggleVerticalField = viewModel::toggleVerticalField,
                                     onCycleChargePace = viewModel::cycleChargePace,
+                                    onCycleArenaTheme = viewModel::cycleArenaTheme,
+                                    onToggleAmbient = viewModel::toggleAmbient,
+                                    onClaimRoyalFavor = viewModel::claimRoyalFavor,
                                     onSelectTactic = viewModel::selectTactic,
                                     onConfirmHandoff = viewModel::confirmHandoffToB,
                                     onRollKick = viewModel::rollKick,
@@ -193,6 +222,8 @@ fun ToCryAJoustApp(
                             if (current != null) {
                                 ResultScreen(
                                     state = current,
+                                    newlyUnlockedBadges = lastMatchUnlockedBadges,
+                                    onOpenBadges = { viewModel.openChronicle(1) },
                                     onRematch = viewModel::rematch,
                                     onReturnHome = { viewModel.navigateTo(AppScreen.HOME) },
                                     onReturnBracket = { viewModel.navigateTo(AppScreen.TOURNAMENT) },
@@ -217,6 +248,8 @@ fun ToCryAJoustApp(
                             profile = cloudProfile,
                             matches = recentMatches,
                             leaderboard = leaderboard,
+                            badgeProgress = badgeProgress,
+                            initialTab = chronicleInitialTab,
                             currentUid = currentUid,
                             onBack = viewModel::navigateBack,
                             onSignOut = { scope.launch { signOutKnight(context) } },
@@ -237,21 +270,53 @@ fun ToCryAJoustApp(
                             onCancelDuel = viewModel::cancelWaitingDuel,
                             onSubmitTactic = viewModel::submitOnlineTactic,
                             onResolveRun = viewModel::resolveOnlineRun,
+                            onSendEmote = viewModel::sendDuelEmote,
                         )
 
                         AppScreen.MINI_EVENTS -> MiniEventsScreen(
                             activeEvent = activeMiniEvent,
                             archery = archery,
                             foot = foot,
+                            playerArms = prefs.playerCoatOfArms,
+                            archeryWins = prefs.archeryWins,
+                            footWins = prefs.footCombatWins,
                             onBack = viewModel::navigateBack,
                             onSelectEvent = viewModel::selectMiniEvent,
                             onLooseArrow = viewModel::looseArrow,
                             onResetArchery = viewModel::resetArchery,
+                            onToggleMovingTarget = viewModel::toggleMovingTarget,
+                            onToggleArcheryTwoPlayer = viewModel::toggleArcheryTwoPlayer,
                             onPlayFootMove = viewModel::playFootMove,
                             onResetFoot = viewModel::resetFootCombat,
+                            onSelectFootWeapon = viewModel::selectFootWeapon,
+                            onToggleFootBestOfFive = viewModel::toggleFootBestOfFive,
+                        )
+
+                        AppScreen.ROYAL_CIRCUIT -> RoyalCircuitScreen(
+                            defeatedBossIds = prefs.defeatedBossIds,
+                            onBack = viewModel::navigateBack,
+                            onChallengeBoss = viewModel::startCircuitBoss,
+                        )
+
+                        AppScreen.PENTATHLON -> PentathlonScreen(
+                            state = pentathlon,
+                            onBack = viewModel::navigateBack,
+                            onLaunchEvent = viewModel::launchPentathlonEvent,
+                            onRestart = viewModel::restartPentathlon,
                         )
                     }
                 }
+
+                // Floating celebratory Badge Unlocked toast ribbon
+                AchievementUnlockBanner(
+                    badge = unlockToast?.first,
+                    extraCount = unlockToast?.second ?: 0,
+                    onTap = {
+                        viewModel.clearUnlockToast()
+                        viewModel.openChronicle(1)
+                    },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
             }
         }
     }

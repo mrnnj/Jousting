@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,19 +43,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.game.BadgeDefinition
 import com.example.game.FinishReason
 import com.example.game.JoustState
 import com.example.game.RiderSlot
 import com.example.game.RiderState
 import com.example.game.ShareScrollGenerator
+import com.example.ui.components.BadgeMedallion
 import com.example.ui.components.DoubleBorderCard
 import com.example.ui.components.HeraldicShieldCrest
 import com.example.ui.components.HeraldicTagPill
 import com.example.ui.components.ParchmentOrnamentDivider
+import com.example.ui.components.TacticsBreakdownCard
+import com.example.ui.theme.HeraldicGold
 
 @Composable
 fun ResultScreen(
     state: JoustState,
+    newlyUnlockedBadges: List<BadgeDefinition> = emptyList(),
+    onOpenBadges: () -> Unit = {},
     onRematch: () -> Unit,
     onReturnHome: () -> Unit,
     onReturnBracket: () -> Unit,
@@ -113,7 +120,12 @@ fun ResultScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     if (winnerRider != null) {
-                        HeraldicShieldCrest(heraldry = winnerRider.profile.heraldry, pattern = winnerRider.profile.pattern, size = 64.dp)
+                        HeraldicShieldCrest(
+                            heraldry = winnerRider.profile.heraldry,
+                            pattern = winnerRider.profile.pattern,
+                            coatOfArms = winnerRider.profile.resolvedCoatOfArms,
+                            size = 76.dp,
+                        )
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = winnerRider.profile.name,
@@ -131,8 +143,8 @@ fun ResultScreen(
                         }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            HeraldicShieldCrest(heraldry = state.riderA.profile.heraldry, pattern = state.riderA.profile.pattern, size = 54.dp)
-                            HeraldicShieldCrest(heraldry = state.riderB.profile.heraldry, pattern = state.riderB.profile.pattern, size = 54.dp)
+                            HeraldicShieldCrest(heraldry = state.riderA.profile.heraldry, pattern = state.riderA.profile.pattern, coatOfArms = state.riderA.profile.resolvedCoatOfArms, size = 60.dp)
+                            HeraldicShieldCrest(heraldry = state.riderB.profile.heraldry, pattern = state.riderB.profile.pattern, coatOfArms = state.riderB.profile.resolvedCoatOfArms, size = 60.dp)
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -151,7 +163,60 @@ fun ResultScreen(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
+
+            if (newlyUnlockedBadges.isNotEmpty()) {
+                DoubleBorderCard(
+                    modifier = Modifier.fillMaxWidth().testTag("result_new_badges_card"),
+                    borderColor = HeraldicGold,
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        HeraldicTagPill(
+                            text = if (newlyUnlockedBadges.size == 1) "NEW BADGE EARNED!" else "${newlyUnlockedBadges.size} NEW BADGES EARNED!",
+                            containerColor = HeraldicGold.copy(alpha = 0.22f),
+                            contentColor = MaterialTheme.colorScheme.secondary,
+                            icon = Icons.Default.EmojiEvents,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        ) {
+                            newlyUnlockedBadges.forEach { badge ->
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.width(88.dp),
+                                ) {
+                                    BadgeMedallion(badge = badge, unlocked = true, size = 58.dp, showRibbons = true)
+                                    Text(
+                                        text = badge.title,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                    )
+                                    Text(
+                                        text = "+${badge.tier.points} HP",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onOpenBadges,
+                            modifier = Modifier.height(48.dp).testTag("result_view_badges_button"),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Text("View All Badges", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
 
             // Side-by-side Rider Score Sheets (matching PDF p.9)
             Row(
@@ -170,7 +235,12 @@ fun ResultScreen(
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
+
+            // Rival Breakdown & Tactics Coach
+            TacticsBreakdownCard(state = state)
+
+            Spacer(Modifier.height(14.dp))
 
             // Per-run Breakdown
             if (state.runHistory.isNotEmpty()) {
@@ -300,7 +370,7 @@ private fun RiderSummarySheet(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            HeraldicShieldCrest(heraldry = rider.profile.heraldry, pattern = rider.profile.pattern, size = 38.dp)
+            HeraldicShieldCrest(heraldry = rider.profile.heraldry, pattern = rider.profile.pattern, coatOfArms = rider.profile.resolvedCoatOfArms, size = 42.dp)
             Spacer(Modifier.height(6.dp))
             Text(
                 text = rider.profile.name,

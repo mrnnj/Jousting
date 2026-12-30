@@ -48,7 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.game.BadgeProgress
 import com.example.game.CloudUserProfile
+import com.example.game.CoatOfArms
 import com.example.game.KnightHeraldry
 import com.example.game.LeaderboardEntry
 import com.example.game.MatchRecord
@@ -67,13 +69,16 @@ fun ChronicleScreen(
     profile: CloudUserProfile?,
     matches: List<MatchRecord>,
     leaderboard: List<LeaderboardEntry>,
+    badgeProgress: List<BadgeProgress>,
+    initialTab: Int = 0,
     currentUid: String,
     onBack: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
+    val earnedBadges = remember(badgeProgress) { badgeProgress.count { it.unlocked } }
     val safeProfile = profile ?: CloudUserProfile(userId = currentUid)
     val titles = remember(safeProfile) { TitleCatalog.evaluateTitles(safeProfile) }
     val favTactic = remember(safeProfile) {
@@ -110,18 +115,26 @@ fun ChronicleScreen(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("My Chronicle") },
+                    text = { Text("Chronicle", maxLines = 1) },
                     modifier = Modifier.testTag("tab_chronicle"),
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Leaderboard") },
+                    text = { Text("Badges ($earnedBadges)", maxLines = 1) },
+                    modifier = Modifier.testTag("tab_badges"),
+                )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = { Text("Leaders", maxLines = 1) },
                     modifier = Modifier.testTag("tab_leaderboard"),
                 )
             }
 
-            if (selectedTab == 0) {
+            if (selectedTab == 1) {
+                BadgesShowcaseTab(badgeProgress = badgeProgress)
+            } else if (selectedTab == 0) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -134,7 +147,12 @@ fun ChronicleScreen(
                                     HeraldicShieldCrest(
                                         heraldry = KnightHeraldry.fromId(safeProfile.heraldryId),
                                         pattern = ShieldPattern.fromId(safeProfile.shieldPattern),
-                                        size = 56.dp,
+                                        coatOfArms = CoatOfArms.decode(
+                                            safeProfile.coatOfArms,
+                                            KnightHeraldry.fromId(safeProfile.heraldryId),
+                                            ShieldPattern.fromId(safeProfile.shieldPattern),
+                                        ),
+                                        size = 60.dp,
                                     )
                                     Spacer(Modifier.width(14.dp))
                                     Column(modifier = Modifier.weight(1f)) {
@@ -328,7 +346,12 @@ fun ChronicleScreen(
                                     HeraldicShieldCrest(
                                         heraldry = KnightHeraldry.fromId(entry.heraldryId),
                                         pattern = ShieldPattern.fromId(entry.shieldPattern),
-                                        size = 38.dp,
+                                        coatOfArms = CoatOfArms.decode(
+                                            entry.coatOfArms,
+                                            KnightHeraldry.fromId(entry.heraldryId),
+                                            ShieldPattern.fromId(entry.shieldPattern),
+                                        ),
+                                        size = 40.dp,
                                     )
                                     Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {

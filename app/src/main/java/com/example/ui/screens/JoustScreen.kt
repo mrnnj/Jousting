@@ -33,18 +33,26 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.HeartBroken
+import androidx.compose.material.icons.filled.Landscape
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,7 +69,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.game.ArenaTheme
 import com.example.game.ChargePace
+import com.example.game.ClashEffect
 import com.example.game.JoustPhase
 import com.example.game.JoustState
 import com.example.game.RiderSlot
@@ -70,8 +80,10 @@ import com.example.game.TacticCard
 import com.example.ui.components.HeraldicShieldCrest
 import com.example.ui.components.HeraldicTagPill
 import com.example.ui.components.JoustFieldCanvas
+import com.example.ui.components.ShakeToRollEffect
 import com.example.ui.components.bannerColor
 import com.example.ui.theme.HeraldicGold
+import com.example.ui.theme.HeraldicGoldLight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,10 +93,16 @@ fun JoustScreen(
     hapticsEnabled: Boolean,
     verticalFieldMode: Boolean,
     chargePace: ChargePace,
+    arenaTheme: ArenaTheme,
+    clashEffect: ClashEffect = ClashEffect.CLASSIC_WOOD,
+    ambientEnabled: Boolean = false,
     onBack: () -> Unit,
     onOpenRules: () -> Unit,
     onToggleVerticalField: () -> Unit,
     onCycleChargePace: () -> Unit,
+    onCycleArenaTheme: () -> Unit,
+    onToggleAmbient: () -> Unit = {},
+    onClaimRoyalFavor: () -> Unit = {},
     onSelectTactic: (RiderSlot, TacticCard) -> Unit,
     onConfirmHandoff: () -> Unit,
     onRollKick: () -> Unit,
@@ -100,6 +118,24 @@ fun JoustScreen(
 
     val haptics = LocalHapticFeedback.current
     var showLogSheet by remember { mutableStateOf(false) }
+
+    val canShakeRoll = state.phase in setOf(
+        JoustPhase.THE_KICK,
+        JoustPhase.THE_CHARGE,
+        JoustPhase.TASTE_OF_THE_LANCE,
+    )
+    ShakeToRollEffect(enabled = canShakeRoll) {
+        when (state.phase) {
+            JoustPhase.THE_KICK -> onRollKick()
+            JoustPhase.THE_CHARGE -> onRollCharge()
+            JoustPhase.TASTE_OF_THE_LANCE -> {
+                val needsInjury = state.riderA.lastStrike?.pendingInjuryRoll == true ||
+                    state.riderB.lastStrike?.pendingInjuryRoll == true
+                if (needsInjury) onRollInjury() else onRollTasteOfTheLance()
+            }
+            else -> Unit
+        }
+    }
 
     LaunchedEffect(state.impactFlashToken) {
         if (hapticsEnabled && state.impactFlashToken > 0) {
@@ -180,6 +216,20 @@ fun JoustScreen(
                             Text(chargePace.label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                         }
                     }
+                    IconButton(onClick = onToggleAmbient, modifier = Modifier.testTag("joust_ambient_toggle")) {
+                        Icon(
+                            imageVector = if (ambientEnabled) Icons.Default.MusicNote else Icons.Default.MusicOff,
+                            contentDescription = "Toggle ambient crowd sound",
+                            tint = if (ambientEnabled) HeraldicGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        )
+                    }
+                    IconButton(onClick = onCycleArenaTheme, modifier = Modifier.testTag("cycle_arena_theme_button")) {
+                        Icon(
+                            imageVector = Icons.Default.Landscape,
+                            contentDescription = "Change arena theme: ${arenaTheme.label}",
+                            tint = arenaTheme.frameAccent,
+                        )
+                    }
                     IconButton(onClick = onToggleVerticalField, modifier = Modifier.testTag("toggle_field_orientation")) {
                         Icon(
                             imageVector = if (verticalFieldMode) Icons.Default.SwapHoriz else Icons.Default.SwapVert,
@@ -243,10 +293,73 @@ fun JoustScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // Living 24-Space Tilt Barrier Field (Horizontal or Vertical!)
-            JoustFieldCanvas(state = state, isDark = isDark, verticalMode = verticalFieldMode)
+            // Living 24-Space Themed Miniature Lists Diorama
+            JoustFieldCanvas(
+                state = state,
+                arenaTheme = arenaTheme,
+                clashEffect = clashEffect,
+                isDark = isDark,
+                verticalMode = verticalFieldMode,
+            )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
+
+            // Live Crowd Momentum Bar & Claim Royal Favor (+1 Strike)
+            val favorReady = state.crowdHeat >= 60 && !state.royalFavorUsedA && state.phase != JoustPhase.JOUST_OVER
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                border = BorderStroke(
+                    1.dp,
+                    if (favorReady || state.royalFavorActiveA) HeraldicGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Whatshot,
+                        contentDescription = "Crowd Heat",
+                        tint = if (state.crowdHeat >= 60) HeraldicGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = when {
+                                state.royalFavorActiveA -> "Royal Favor ACTIVE (+1 Strike next clash!)"
+                                canShakeRoll -> "Crowd Heat ${state.crowdHeat}% · Shake phone or tap to roll"
+                                else -> "Crowd Heat ${state.crowdHeat}%" + if (state.royalFavorUsedA) " · Favor spent" else " · 60% unlocks Favor"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (state.royalFavorActiveA || favorReady) HeraldicGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        LinearProgressIndicator(
+                            progress = { (state.crowdHeat / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
+                            color = if (state.crowdHeat >= 60) HeraldicGold else MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surface,
+                        )
+                    }
+                    if (favorReady) {
+                        Button(
+                            onClick = onClaimRoyalFavor,
+                            colors = ButtonDefaults.buttonColors(containerColor = HeraldicGold, contentColor = androidx.compose.ui.graphics.Color(0xFF1F140A)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.height(48.dp).testTag("claim_royal_favor_button"),
+                        ) {
+                            Text("Favor +1", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black))
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
 
             // Phase Action Deck
             AnimatedContent(
@@ -267,6 +380,7 @@ fun JoustScreen(
                         nextKnightName = state.riderB.profile.name,
                         nextHeraldry = state.riderB.profile.heraldry,
                         nextPattern = state.riderB.profile.pattern,
+                        nextCoatOfArms = state.riderB.profile.resolvedCoatOfArms,
                         onReady = onConfirmHandoff,
                     )
                     JoustPhase.SELECT_TACTIC_B -> SelectTacticPanel(
@@ -396,7 +510,8 @@ private fun RiderScoreShieldCard(
             HeraldicShieldCrest(
                 heraldry = rider.profile.heraldry,
                 pattern = rider.profile.pattern,
-                size = 36.dp,
+                coatOfArms = rider.profile.resolvedCoatOfArms,
+                size = 38.dp,
             )
             Spacer(Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {

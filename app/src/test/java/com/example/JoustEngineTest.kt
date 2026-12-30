@@ -317,4 +317,24 @@ class JoustEngineTest {
         assertEquals("1+", odds.targetLight)
         assertEquals("3+", odds.targetHeavy)
     }
+
+    @Test
+    fun coatOfArmsEncodeDecodeRoundTrip() {
+        val original = com.example.game.CoatOfArms(
+            shape = com.example.game.ShieldShape.TOURNAMENT,
+            primary = com.example.game.HeraldicTincture.PURPLE,
+            secondary = com.example.game.HeraldicTincture.EMERALD,
+            trim = com.example.game.TrimMetal.BRONZE,
+            division = com.example.game.FieldDivision.SALTIRE,
+            charge = com.example.game.HeraldicCharge.WINGS,
+            finish = com.example.game.ShieldFinish.WEATHERED,
+        )
+        val encoded = original.encode()
+        assertTrue(encoded.length <= 96)
+        assertEquals(original, com.example.game.CoatOfArms.decode(encoded))
+        assertEquals(
+            com.example.game.CoatOfArms.defaultFor(KnightHeraldry.SAPPHIRE),
+            com.example.game.CoatOfArms.decode("bad_data", KnightHeraldry.SAPPHIRE),
+        )
+    }
 }

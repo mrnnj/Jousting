@@ -32,14 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -51,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.game.CoatOfArms
 import com.example.game.KnightHeraldry
 import com.example.game.ShieldPattern
 import com.example.game.TacticCard
@@ -96,7 +96,8 @@ fun TacticCard.accentColor(): Color = when (this) {
 }
 
 /**
- * Medieval heater shield crest supporting all 5 custom heraldic divisions.
+ * 3D beveled heraldic heater/custom shield crest with metallic rim, rivets,
+ * enamel specular sheen, and raised embossed charge.
  */
 @Composable
 fun HeraldicShieldCrest(
@@ -104,68 +105,24 @@ fun HeraldicShieldCrest(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
     pattern: ShieldPattern = ShieldPattern.STRIPE,
+    coatOfArms: CoatOfArms? = null,
     label: String? = null,
 ) {
-    val baseColor = heraldry.bannerColor()
-    val trimColor = heraldry.trimColor()
+    val arms = remember(heraldry, pattern, coatOfArms) {
+        coatOfArms ?: CoatOfArms.defaultFor(heraldry, pattern)
+    }
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = this.size.width
-            val h = this.size.height
-            val shieldPath = Path().apply {
-                moveTo(w * 0.1f, h * 0.08f)
-                lineTo(w * 0.9f, h * 0.08f)
-                lineTo(w * 0.9f, h * 0.50f)
-                cubicTo(w * 0.9f, h * 0.76f, w * 0.68f, h * 0.90f, w * 0.5f, h * 0.96f)
-                cubicTo(w * 0.32f, h * 0.90f, w * 0.1f, h * 0.76f, w * 0.1f, h * 0.50f)
-                close()
-            }
-            clipPath(shieldPath) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(baseColor, baseColor.copy(alpha = 0.85f)),
-                    ),
-                )
-                val stripe = trimColor.copy(alpha = 0.90f)
-                when (pattern) {
-                    ShieldPattern.STRIPE -> {
-                        drawLine(stripe, Offset(w * 0.5f, 0f), Offset(w * 0.5f, h), strokeWidth = w * 0.15f)
-                    }
-                    ShieldPattern.QUARTERED -> {
-                        drawRect(stripe, topLeft = Offset(w * 0.5f, 0f), size = Size(w * 0.5f, h * 0.48f))
-                        drawRect(stripe, topLeft = Offset(0f, h * 0.48f), size = Size(w * 0.5f, h * 0.52f))
-                    }
-                    ShieldPattern.CHEVRON -> {
-                        val chev = Path().apply {
-                            moveTo(0f, h * 0.68f)
-                            lineTo(w * 0.5f, h * 0.30f)
-                            lineTo(w, h * 0.68f)
-                        }
-                        drawPath(chev, color = stripe, style = Stroke(width = w * 0.16f))
-                    }
-                    ShieldPattern.CROSS -> {
-                        drawLine(stripe, Offset(w * 0.5f, 0f), Offset(w * 0.5f, h), strokeWidth = w * 0.16f)
-                        drawLine(stripe, Offset(0f, h * 0.45f), Offset(w, h * 0.45f), strokeWidth = w * 0.16f)
-                    }
-                    ShieldPattern.HALVED -> {
-                        drawRect(stripe, topLeft = Offset(w * 0.5f, 0f), size = Size(w * 0.5f, h))
-                    }
-                }
-            }
-            drawPath(
-                path = shieldPath,
-                color = HeraldicGoldLight,
-                style = Stroke(width = (w * 0.07f).coerceAtLeast(2f)),
-            )
+            drawCoatOfArms3D(arms = arms)
         }
         if (label != null) {
             Surface(
-                color = baseColor.copy(alpha = 0.92f),
+                color = arms.primary.color.copy(alpha = 0.92f),
                 shape = RoundedCornerShape(6.dp),
-                border = BorderStroke(1.dp, HeraldicGoldLight),
+                border = BorderStroke(1.dp, arms.trim.highlightColor),
             ) {
                 Text(
                     text = label,
@@ -179,61 +136,114 @@ fun HeraldicShieldCrest(
 }
 
 /**
- * Tactile 3D-styled White or Red D6 die with spring tumble bounce animation on each roll.
+ * Sculpted 3D beveled Ivory or Crimson tabletop D6 die with concave shaded pips,
+ * ground drop shadow, specular lip highlight, and spring 3D tumble animation.
  */
 @Composable
 fun DieFace(
     value: Int,
     isRed: Boolean,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
+    size: Dp = 46.dp,
     rollToken: Int = 0,
     caption: String? = null,
 ) {
     val scale = remember { Animatable(1f) }
-    val tilt = remember { Animatable(0f) }
+    val rotX = remember { Animatable(0f) }
+    val rotY = remember { Animatable(0f) }
 
     LaunchedEffect(rollToken, value) {
         if (rollToken > 0) {
-            scale.snapTo(0.68f)
-            tilt.snapTo(if (isRed) -22f else 22f)
-            scale.animateTo(1f, spring(dampingRatio = 0.40f, stiffness = Spring.StiffnessMedium))
+            scale.snapTo(0.62f)
+            scale.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium))
         }
     }
     LaunchedEffect(rollToken) {
         if (rollToken > 0) {
-            tilt.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow))
+            rotX.snapTo(if (isRed) -36f else 36f)
+            rotY.snapTo(if (isRed) -32f else 32f)
+            rotX.animateTo(0f, spring(dampingRatio = 0.46f, stiffness = Spring.StiffnessMediumLow))
+        }
+    }
+    LaunchedEffect(rollToken) {
+        if (rollToken > 0) {
+            rotY.animateTo(0f, spring(dampingRatio = 0.46f, stiffness = Spring.StiffnessMediumLow))
         }
     }
 
-    val faceColor = if (isRed) DiceRedFace else DiceWhiteFace
+    val faceTop = if (isRed) Color(0xFFD64545) else Color(0xFFFFFCF6)
+    val faceBottom = if (isRed) Color(0xFF7B141A) else Color(0xFFD8CEBC)
+    val sideRim = if (isRed) Color(0xFF560D12) else Color(0xFFAFA28E)
+    val bevelHighlight = if (isRed) Color(0xFFFFB3B0).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.90f)
     val pipColor = if (isRed) DiceRedInk else DiceWhiteInk
-    val borderColor = if (isRed) HeraldicGoldLight.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline
+    val pipRim = if (isRed) Color(0x66000000) else Color(0x38FFFFFF)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier,
     ) {
-        Surface(
+        Box(
             modifier = Modifier
                 .size(size)
-                .scale(scale.value)
-                .rotate(tilt.value),
-            shape = RoundedCornerShape(10.dp),
-            color = faceColor,
-            shadowElevation = 4.dp,
-            border = BorderStroke(1.5.dp, borderColor),
+                .graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                    rotationX = rotX.value
+                    rotationY = rotY.value
+                    cameraDistance = 10f * density
+                },
         ) {
-            Canvas(modifier = Modifier.fillMaxSize().padding(size * 0.17f)) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = this.size.width
                 val h = this.size.height
-                val r = (w * 0.145f).coerceAtLeast(3f)
-                val cx = w / 2f
-                val cy = h / 2f
-                val lx = w * 0.16f
-                val rx = w * 0.84f
-                val ty = h * 0.16f
-                val by = h * 0.84f
+                val corner = w * 0.22f
+
+                // Ground drop shadow
+                drawRoundRect(
+                    color = Color(0x45120A06),
+                    topLeft = Offset(w * 0.06f, h * 0.12f),
+                    size = Size(w * 0.90f, h * 0.88f),
+                    cornerRadius = CornerRadius(corner, corner),
+                )
+
+                // 3D bottom extrusion base edge
+                drawRoundRect(
+                    color = sideRim,
+                    topLeft = Offset(w * 0.02f, h * 0.06f),
+                    size = Size(w * 0.92f, h * 0.90f),
+                    cornerRadius = CornerRadius(corner, corner),
+                )
+
+                // Top sculpted curved die face
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(faceTop, if (isRed) DiceRedFace else DiceWhiteFace, faceBottom),
+                        start = Offset(0f, 0f),
+                        end = Offset(w, h),
+                    ),
+                    topLeft = Offset(w * 0.02f, h * 0.01f),
+                    size = Size(w * 0.92f, h * 0.88f),
+                    cornerRadius = CornerRadius(corner, corner),
+                )
+
+                // Specular inner bevel border
+                drawRoundRect(
+                    color = bevelHighlight,
+                    topLeft = Offset(w * 0.05f, h * 0.04f),
+                    size = Size(w * 0.86f, h * 0.82f),
+                    cornerRadius = CornerRadius(corner * 0.85f, corner * 0.85f),
+                    style = Stroke(width = (w * 0.032f).coerceAtLeast(1.2f)),
+                )
+
+                // Recessed concave pips
+                val pad = w * 0.24f
+                val lx = pad
+                val rx = w * 0.96f - pad
+                val cx = w * 0.48f
+                val ty = h * 0.22f
+                val cy = h * 0.45f
+                val by = h * 0.68f
+                val r = (w * 0.095f).coerceAtLeast(2.6f)
 
                 val pips = when (value.coerceIn(1, 6)) {
                     1 -> listOf(Offset(cx, cy))
@@ -248,7 +258,12 @@ fun DieFace(
                     )
                 }
                 pips.forEach { pt ->
+                    // Bottom highlight lip of carved pit
+                    drawCircle(color = pipRim, radius = r * 1.12f, center = Offset(pt.x, pt.y + r * 0.16f))
+                    // Dark cavity fill
                     drawCircle(color = pipColor, radius = r, center = pt)
+                    // Subtle inner concave shine
+                    drawCircle(color = Color.White.copy(alpha = if (isRed) 0.18f else 0.14f), radius = r * 0.34f, center = Offset(pt.x - r * 0.24f, pt.y - r * 0.24f))
                 }
             }
         }
@@ -364,19 +379,19 @@ fun DoubleBorderCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = innerTint,
-        shadowElevation = 2.dp,
-        border = BorderStroke(1.5.dp, borderColor),
+        shadowElevation = 5.dp,
+        border = BorderStroke(1.6.dp, borderColor),
     ) {
         Box(
             modifier = Modifier
                 .padding(3.dp)
-                .clip(RoundedCornerShape(13.dp))
+                .clip(RoundedCornerShape(15.dp))
                 .border(
-                    width = 0.75.dp,
-                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
-                    shape = RoundedCornerShape(13.dp),
+                    width = 0.8.dp,
+                    color = HeraldicGoldLight.copy(alpha = 0.35f),
+                    shape = RoundedCornerShape(15.dp),
                 ),
         ) {
             content()

@@ -1,11 +1,14 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +28,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,11 +47,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.SuggestionChip
+import com.example.game.DuelEmote
 import com.example.game.KnightHeraldry
 import com.example.game.OnlineDuel
 import com.example.game.ShieldPattern
@@ -76,6 +83,7 @@ fun OnlineDuelsScreen(
     onCancelDuel: (String) -> Unit,
     onSubmitTactic: (OnlineDuel, TacticCard) -> Unit,
     onResolveRun: (OnlineDuel) -> Unit,
+    onSendEmote: (OnlineDuel, DuelEmote) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     BackHandler {
@@ -112,6 +120,7 @@ fun OnlineDuelsScreen(
                     onCancel = { onCancelDuel(activeDuel.id) },
                     onSubmitTactic = { onSubmitTactic(activeDuel, it) },
                     onResolveRun = { onResolveRun(activeDuel) },
+                    onSendEmote = { onSendEmote(activeDuel, it) },
                     onClose = onCloseDuel,
                 )
             } else {
@@ -281,6 +290,7 @@ private fun DuelListCard(duel: OnlineDuel, badgeText: String, onClick: () -> Uni
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActiveDuelView(
     duel: OnlineDuel,
@@ -289,6 +299,7 @@ private fun ActiveDuelView(
     onCancel: () -> Unit,
     onSubmitTactic: (TacticCard) -> Unit,
     onResolveRun: () -> Unit,
+    onSendEmote: (DuelEmote) -> Unit,
     onClose: () -> Unit,
 ) {
     val isHost = duel.hostUid == currentUid
@@ -324,6 +335,14 @@ private fun ActiveDuelView(
                             Text(duel.hostName, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${duel.scoreA}", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                             Text("Bruises ${duel.bruisesA} · Lances ${duel.brokenA}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            DuelEmote.fromId(duel.hostEmote)?.let { emote ->
+                                Spacer(Modifier.height(4.dp))
+                                HeraldicTagPill(
+                                    text = emote.label,
+                                    containerColor = HeraldicGold.copy(alpha = 0.22f),
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                         Text("VS", style = MaterialTheme.typography.titleMedium, color = HeraldicGold)
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
@@ -336,6 +355,14 @@ private fun ActiveDuelView(
                             Text(duel.guestName.ifBlank { "Waiting…" }, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${duel.scoreB}", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                             Text("Bruises ${duel.bruisesB} · Lances ${duel.brokenB}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            DuelEmote.fromId(duel.guestEmote)?.let { emote ->
+                                Spacer(Modifier.height(4.dp))
+                                HeraldicTagPill(
+                                    text = emote.label,
+                                    containerColor = HeraldicGold.copy(alpha = 0.22f),
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                     }
                     if (duel.lastNote.isNotBlank()) {
@@ -348,6 +375,23 @@ private fun ActiveDuelView(
                             textAlign = TextAlign.Center,
                         )
                     }
+                    if (duel.status != "WAITING") {
+                        Spacer(Modifier.height(10.dp))
+                        Text("Quick Salute", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            DuelEmote.entries.forEach { emote ->
+                                SuggestionChip(
+                                    onClick = { onSendEmote(emote) },
+                                    label = { Text(emote.label, style = MaterialTheme.typography.labelSmall) },
+                                    modifier = Modifier.testTag("emote_${emote.id.lowercase()}"),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -355,6 +399,7 @@ private fun ActiveDuelView(
         when (duel.status) {
             "WAITING" -> {
                 item {
+                    val ctx = LocalContext.current
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
@@ -365,8 +410,27 @@ private fun ActiveDuelView(
                             Spacer(Modifier.height(6.dp))
                             Text(duel.joinCode, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "I challenge you to a joust in To Cry a Joust! Enter duel code: ${duel.joinCode}",
+                                        )
+                                    }
+                                    ctx.startActivity(Intent.createChooser(shareIntent, "Share Joust Challenge"))
+                                },
+                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("share_duel_code_button"),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Send Invite to Friend")
+                            }
+                            Spacer(Modifier.height(8.dp))
                             if (isHost) {
-                                OutlinedButton(onClick = onCancel, enabled = !busy, modifier = Modifier.height(48.dp)) {
+                                OutlinedButton(onClick = onCancel, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                                     Icon(Icons.Default.Close, contentDescription = null)
                                     Spacer(Modifier.width(6.dp))
                                     Text("Cancel Duel")

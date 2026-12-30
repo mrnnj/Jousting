@@ -96,7 +96,11 @@ data class KnightProfile(
     val pattern: ShieldPattern = ShieldPattern.STRIPE,
     val motto: String = "",
     val trait: KnightTrait = KnightTrait.NONE,
-)
+    val coatOfArms: CoatOfArms? = null,
+) {
+    val resolvedCoatOfArms: CoatOfArms
+        get() = coatOfArms ?: CoatOfArms.defaultFor(heraldry, pattern)
+}
 
 data class KickRollResult(
     val rawDie: Int,
@@ -207,6 +211,13 @@ data class JoustState(
     val heraldCallout: String = "",
     val houseRules: HouseRules = HouseRules(),
     val suddenDeathActive: Boolean = false,
+    val crowdHeat: Int = 20,
+    val royalFavorActiveA: Boolean = false,
+    val royalFavorUsedA: Boolean = false,
+    val circuitBossId: String? = null,
+    val isDailyChallenge: Boolean = false,
+    val isPentathlonBout: Boolean = false,
+    val rivalRosterId: String? = null,
 ) {
     fun rider(slot: RiderSlot): RiderState = if (slot == RiderSlot.A) riderA else riderB
 

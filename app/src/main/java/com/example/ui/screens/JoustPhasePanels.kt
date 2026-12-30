@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.game.BlowType
+import com.example.game.CoatOfArms
 import com.example.game.InjuryOutcome
 import com.example.game.JoustEngine
 import com.example.game.JoustState
@@ -158,11 +159,12 @@ fun HandoffCurtainPanel(
     nextKnightName: String,
     nextHeraldry: KnightHeraldry,
     nextPattern: ShieldPattern = ShieldPattern.STRIPE,
+    nextCoatOfArms: CoatOfArms? = null,
     onReady: () -> Unit,
 ) {
     DoubleBorderCard(modifier = Modifier.fillMaxWidth(), borderColor = MaterialTheme.colorScheme.secondary) {
         Column(modifier = Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            HeraldicShieldCrest(heraldry = nextHeraldry, pattern = nextPattern, size = 56.dp)
+            HeraldicShieldCrest(heraldry = nextHeraldry, pattern = nextPattern, coatOfArms = nextCoatOfArms, size = 60.dp)
             Spacer(Modifier.height(10.dp))
             Text("Pass the Device", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(4.dp))
@@ -356,8 +358,8 @@ fun RevealTacticsPanel(state: JoustState, onReveal: () -> Unit) {
             )
             Spacer(Modifier.height(14.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FaceDownCardSlot(state.riderA.profile.name, state.riderA.profile.heraldry, state.riderA.profile.pattern, Modifier.weight(1f))
-                FaceDownCardSlot(state.riderB.profile.name, state.riderB.profile.heraldry, state.riderB.profile.pattern, Modifier.weight(1f))
+                FaceDownCardSlot(state.riderA.profile.name, state.riderA.profile.heraldry, state.riderA.profile.pattern, state.riderA.profile.resolvedCoatOfArms, Modifier.weight(1f))
+                FaceDownCardSlot(state.riderB.profile.name, state.riderB.profile.heraldry, state.riderB.profile.pattern, state.riderB.profile.resolvedCoatOfArms, Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
             Button(
@@ -375,15 +377,15 @@ fun RevealTacticsPanel(state: JoustState, onReveal: () -> Unit) {
 }
 
 @Composable
-private fun FaceDownCardSlot(name: String, heraldry: KnightHeraldry, pattern: ShieldPattern, modifier: Modifier = Modifier) {
+private fun FaceDownCardSlot(name: String, heraldry: KnightHeraldry, pattern: ShieldPattern, coatOfArms: CoatOfArms? = null, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.height(92.dp),
+        modifier = modifier.height(96.dp),
         shape = RoundedCornerShape(12.dp),
         color = heraldry.bannerColor().copy(alpha = 0.14f),
         border = BorderStroke(1.5.dp, heraldry.bannerColor()),
     ) {
         Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            HeraldicShieldCrest(heraldry = heraldry, pattern = pattern, size = 34.dp)
+            HeraldicShieldCrest(heraldry = heraldry, pattern = pattern, coatOfArms = coatOfArms, size = 38.dp)
             Spacer(Modifier.height(4.dp))
             Text(name, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("FACE DOWN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -414,7 +416,8 @@ fun TasteOfLancePanel(
     // Live Strike Odds for Rider A before rolling
     val traitsOn = state.houseRules.heroicTraitsEnabled
     val oakBonusA = if (traitsOn && state.riderA.profile.trait == KnightTrait.MASTER_DEFENDER && state.riderA.tacticAdvantage == TacticAdvantage.SHIELD_DEFENSE) 1 else 0
-    val tacticBonusA = (if (state.riderA.tacticAdvantage == TacticAdvantage.STRIKE_PLUS_ONE) 1 else 0) + oakBonusA
+    val favorBonusA = if (state.royalFavorActiveA) 1 else 0
+    val tacticBonusA = (if (state.riderA.tacticAdvantage == TacticAdvantage.STRIKE_PLUS_ONE) 1 else 0) + oakBonusA + favorBonusA
     val oddsA = remember(state.currentRun, state.riderA.position, tacticBonusA, state.riderA.bruises, state.riderB.tacticAdvantage, traitsOn) {
         StrikeOdds.compute(
             positionBonus = JoustEngine.positionBonus(state.riderA.position),

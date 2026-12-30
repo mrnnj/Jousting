@@ -73,6 +73,10 @@ class JoustEngine(
         houseRules: HouseRules = HouseRules(),
         isTournamentMatch: Boolean = false,
         tournamentMatchLabel: String? = null,
+        circuitBossId: String? = null,
+        isDailyChallenge: Boolean = false,
+        isPentathlonBout: Boolean = false,
+        rivalRosterId: String? = null,
     ): JoustState {
         return JoustState(
             mode = mode,
@@ -85,8 +89,22 @@ class JoustEngine(
             isTournamentMatch = isTournamentMatch,
             tournamentMatchLabel = tournamentMatchLabel,
             houseRules = houseRules,
+            circuitBossId = circuitBossId,
+            isDailyChallenge = isDailyChallenge,
+            isPentathlonBout = isPentathlonBout,
+            rivalRosterId = rivalRosterId,
+            crowdHeat = 20,
             heraldCallout = JoustHerald.joustStart(1),
         ).appendLog("Run 1 begins! Riders to the line.", isHighlight = true)
+    }
+
+    fun claimRoyalFavor(state: JoustState): JoustState {
+        if (state.crowdHeat < 60 || state.royalFavorUsedA || state.royalFavorActiveA) return state
+        return state.copy(
+            royalFavorActiveA = true,
+            royalFavorUsedA = true,
+            heraldCallout = "The gallery erupts! ${state.riderA.profile.name} claims Royal Favor (+1 Strike)!",
+        ).appendLog("Royal Favor claimed! ${state.riderA.profile.name} gains +1 Strike on their next clash.", isHighlight = true)
     }
 
     fun selectAiTactic(
@@ -260,6 +278,7 @@ class JoustEngine(
             .copy(
                 lastChargeRoll = chargeResult,
                 diceRollToken = state.diceRollToken + 1,
+                crowdHeat = min(100, state.crowdHeat + if (reachedContact) 10 else if (actualMoved >= 7) 6 else 0),
             )
 
         val clampNote = if (rawTotal <= 0) " (min 1)" else ""
@@ -392,11 +411,14 @@ class JoustEngine(
     }
 
     fun rollTasteOfTheLance(state: JoustState): JoustState {
-        val resA = computeStrike(RiderSlot.A, state.riderA, state.riderB, state.houseRules.heroicTraitsEnabled)
-        val resB = computeStrike(RiderSlot.B, state.riderB, state.riderA, state.houseRules.heroicTraitsEnabled)
+        val favorBonusA = if (state.royalFavorActiveA) 1 else 0
+        val resA = computeStrike(RiderSlot.A, state.riderA, state.riderB, state.houseRules.heroicTraitsEnabled, favorBonusA)
+        val resB = computeStrike(RiderSlot.B, state.riderB, state.riderA, state.houseRules.heroicTraitsEnabled, 0)
 
         val anyBroken = resA.lanceBroken || resB.lanceBroken
         val anyHeavy = resA.finalBlow == BlowType.HEAVY || resB.finalBlow == BlowType.HEAVY
+        val anyShielded = resA.shieldDowngraded || resB.shieldDowngraded
+        val heatGain = (if (anyBroken) 24 else 0) + (if (anyHeavy) 18 else 0) + (if (anyShielded) 10 else 0) + 8
 
         var next = state
             .updateRider(RiderSlot.A) {
@@ -420,12 +442,14 @@ class JoustEngine(
                 impactFlashToken = state.impactFlashToken + 1,
                 splinterBurstToken = if (anyBroken) state.splinterBurstToken + 1 else state.splinterBurstToken,
                 heavyShakeToken = if (anyHeavy) state.heavyShakeToken + 1 else state.heavyShakeToken,
+                crowdHeat = min(100, state.crowdHeat + heatGain),
+                royalFavorActiveA = false,
                 heraldCallout = JoustHerald.strikeComment(resA, resB),
             )
 
         next = next
-            .appendLog(formatStrikeLog(next.riderA.profile.name, resA))
-            .appendLog(formatStrikeLog(next.riderB.profile.name, resB))
+            .appendLog(formatStrikeLog(next.riderA.profile.name, resA, favorBonusA))
+            .appendLog(formatStrikeLog(next.riderB.profile.name, resB, 0))
 
         val needsInjury = resA.pendingInjuryRoll || resB.pendingInjuryRoll
         return if (needsInjury) next else finalizeRun(next)
@@ -436,6 +460,7 @@ class JoustEngine(
         attState: RiderState,
         defState: RiderState,
         traitsEnabled: Boolean,
+        royalFavorBonus: Int = 0,
     ): LanceStrikeResult {
         val whiteDie = dice.rollD6()
         val redDie = dice.rollD6()
@@ -448,7 +473,7 @@ class JoustEngine(
         val tacticBonus = baseTacticBonus + oakWardBonus
 
         val bruisePenalty = effectiveBruisesFor(attState, traitsEnabled)
-        val modifiedTotal = whiteDie + posBonus + tacticBonus - bruisePenalty
+        val modifiedTotal = whiteDie + posBonus + tacticBonus + royalFavorBonus - bruisePenalty
 
         val rawBlow = resolveBlowType(modifiedTotal)
         val shieldDowngraded = rawBlow == BlowType.HEAVY && defState.tacticAdvantage == TacticAdvantage.SHIELD_DEFENSE
@@ -694,10 +719,11 @@ class JoustEngine(
         return state
     }
 
-    private fun formatStrikeLog(name: String, res: LanceStrikeResult): String {
+    private fun formatStrikeLog(name: String, res: LanceStrikeResult, favorBonus: Int = 0): String {
         val parts = mutableListOf("W:${res.whiteDie}")
         if (res.positionBonus > 0) parts += "+${res.positionBonus} pos"
         if (res.tacticBonus > 0) parts += "+${res.tacticBonus} tac"
+        if (favorBonus > 0) parts += "+$favorBonus favor"
         if (res.bruisePenalty > 0) parts += "-${res.bruisePenalty} bruise"
         val shieldNote = if (res.shieldDowngraded) " [Shielded→Light]" else ""
         val brokenNote = if (res.lanceBroken) " + Broken Lance (+1)!" else ""

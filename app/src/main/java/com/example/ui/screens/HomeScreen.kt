@@ -33,11 +33,17 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.HistoryEdu
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsKabaddi
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -75,17 +81,25 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.UserPrefs
 import com.example.game.AiDifficulty
+import com.example.game.ArenaTheme
+import com.example.game.ClashEffect
 import com.example.game.CloudUserProfile
+import com.example.game.CoatOfArms
+import com.example.game.DailyChallengeGenerator
 import com.example.game.HouseRules
 import com.example.game.KnightHeraldry
 import com.example.game.KnightTrait
 import com.example.game.MiniEventType
+import com.example.game.RoyalCircuitCatalog
+import com.example.game.SavedLocalKnight
 import com.example.game.ShieldPattern
+import com.example.game.Unlockables
 import com.example.ui.components.DoubleBorderCard
 import com.example.ui.components.HeraldicShieldCrest
 import com.example.ui.components.HeraldicTagPill
 import com.example.ui.components.ParchmentOrnamentDivider
-import com.example.ui.components.bannerColor
+import com.example.ui.theme.ForestEmerald
+import com.example.ui.theme.HeraldicGold
 
 @Composable
 fun HomeScreen(
@@ -93,23 +107,42 @@ fun HomeScreen(
     cloudProfile: CloudUserProfile?,
     isDark: Boolean,
     hasActiveTournament: Boolean,
+    earnedBadgesCount: Int,
+    totalBadgesCount: Int,
     onStartAiJoust: () -> Unit,
     onStartPassAndPlay: () -> Unit,
     onOpenTournament: () -> Unit,
     onOpenOnlineDuels: () -> Unit,
     onOpenChronicle: () -> Unit,
+    onOpenBadges: () -> Unit,
     onOpenMiniEvents: (MiniEventType) -> Unit,
-    onUpdatePlayerKnight: (String, KnightHeraldry, ShieldPattern, String, KnightTrait) -> Unit,
+    onOpenRoyalCircuit: () -> Unit = {},
+    onStartDailyChallenge: () -> Unit = {},
+    onOpenPentathlon: () -> Unit = {},
+    onUpdatePlayerKnight: (String, KnightHeraldry, ShieldPattern, String, KnightTrait, CoatOfArms) -> Unit,
+    onUpdateClashEffect: (ClashEffect) -> Unit = {},
     onUpdateDifficulty: (AiDifficulty) -> Unit,
+    onUpdateArenaTheme: (ArenaTheme) -> Unit,
     onUpdateHouseRules: (HouseRules) -> Unit,
+    onSaveCurrentToRoster: () -> Unit,
+    onEquipRosterKnight: (SavedLocalKnight) -> Unit,
+    onDuelRosterKnight: (SavedLocalKnight) -> Unit,
+    onDeleteRosterKnight: (String) -> Unit,
     onOpenRules: () -> Unit,
     onToggleHaptics: () -> Unit,
     onToggleSound: () -> Unit,
+    onToggleAmbient: () -> Unit = {},
     onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showKnightDialog by remember { mutableStateOf(false) }
     var showHouseRulesDialog by remember { mutableStateOf(false) }
+    var showRosterDialog by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val daily = remember { DailyChallengeGenerator.forToday() }
+    val dailyClearedToday = prefs.dailyCompletedDate == daily.dateKey
+    val bossesDefeated = prefs.defeatedBossIds.size
+    val totalBosses = RoyalCircuitCatalog.bosses.size
 
     val activeWins = cloudProfile?.wins ?: 0L
     val activeRenown = cloudProfile?.renown ?: 0L
@@ -135,13 +168,20 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                HeraldicTagPill(
-                    text = if (activeRenown == 0L && activeWins == 0L) activeTitle.uppercase()
-                    else "${activeWins}W · $activeRenown RENOWN",
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    icon = Icons.Default.EmojiEvents,
-                )
+                Box(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("open_badges_pill")
+                        .clickable(onClick = onOpenBadges),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    HeraldicTagPill(
+                        text = "$earnedBadgesCount/$totalBadgesCount Badges",
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        icon = Icons.Default.WorkspacePremium,
+                    )
+                }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onToggleSound, modifier = Modifier.testTag("toggle_sound_button")) {
@@ -149,6 +189,14 @@ fun HomeScreen(
                             imageVector = if (prefs.soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                             contentDescription = "Sound effects",
                             tint = if (prefs.soundEnabled) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        )
+                    }
+                    IconButton(onClick = onToggleAmbient, modifier = Modifier.testTag("toggle_ambient_button")) {
+                        Icon(
+                            imageVector = if (prefs.ambientEnabled && prefs.soundEnabled) Icons.Default.MusicNote else Icons.Default.MusicOff,
+                            contentDescription = "Ambient tourney soundscape",
+                            tint = if (prefs.ambientEnabled && prefs.soundEnabled) HeraldicGold
                             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                         )
                     }
@@ -179,12 +227,12 @@ fun HomeScreen(
 
             Spacer(Modifier.height(6.dp))
 
-            // Illuminated Hero Banner
+            // 3D Miniature Hero Banner
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f)),
-                shadowElevation = 6.dp,
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.85f)),
+                shadowElevation = 10.dp,
             ) {
                 Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 8.8f)) {
                     val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_hero_joust) else null
@@ -241,14 +289,18 @@ fun HomeScreen(
                     HeraldicShieldCrest(
                         heraldry = prefs.playerHeraldry,
                         pattern = prefs.playerPattern,
-                        size = 50.dp,
+                        coatOfArms = prefs.playerCoatOfArms,
+                        size = 54.dp,
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = activeTitle.uppercase(),
+                            text = if (activeRenown == 0L && activeWins == 0L) activeTitle.uppercase()
+                            else "${activeTitle.uppercase()} · ${activeWins}W · $activeRenown RENOWN",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = prefs.playerName,
@@ -257,12 +309,22 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${prefs.playerPattern.label} · ${prefs.playerTrait.label}" +
+                            text = "${prefs.playerCoatOfArms.shape.label} · ${prefs.playerCoatOfArms.division.label} · ${prefs.playerCoatOfArms.charge.label}" +
                                 if (prefs.playerMotto.isNotBlank()) " · “${prefs.playerMotto}”" else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(
+                        onClick = { showRosterDialog = true },
+                        modifier = Modifier.testTag("open_roster_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Groups,
+                            contentDescription = "Family and party knight roster",
+                            tint = MaterialTheme.colorScheme.secondary,
                         )
                     }
                     Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -330,7 +392,104 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
+
+            // Arena Theme Selector Strip (with unlockable Imperial Pavilion lock cue)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ArenaTheme.entries.forEach { theme ->
+                    val unlocked = Unlockables.isArenaUnlocked(theme, earnedBadgesCount, prefs.defeatedBossIds)
+                    val selected = prefs.arenaTheme == theme
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onUpdateArenaTheme(theme) },
+                        leadingIcon = if (!unlocked) {
+                            { Icon(Icons.Default.Lock, contentDescription = "Locked", modifier = Modifier.size(14.dp)) }
+                        } else null,
+                        label = {
+                            Text(
+                                theme.label,
+                                maxLines = 1,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                        },
+                        modifier = Modifier.height(48.dp).testTag("arena_chip_${theme.id}"),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // Daily Royal Challenge Featured Banner
+            DoubleBorderCard(
+                modifier = Modifier.fillMaxWidth().testTag("daily_challenge_card"),
+                borderColor = if (dailyClearedToday) ForestEmerald else HeraldicGold,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        modifier = Modifier.size(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (dailyClearedToday) ForestEmerald.copy(alpha = 0.16f) else HeraldicGold.copy(alpha = 0.20f),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (dailyClearedToday) Icons.Default.Check else Icons.Default.Star,
+                                contentDescription = null,
+                                tint = if (dailyClearedToday) ForestEmerald else HeraldicGold,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Daily: ${daily.title}" + if (prefs.dailyStreak > 0) " · ${prefs.dailyStreak} Streak" else "",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (dailyClearedToday) "Cleared today! Share your victory or replay." else "${daily.rivalName} · ${daily.twistDescription}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (dailyClearedToday) {
+                        IconButton(
+                            onClick = {
+                                val text = "I conquered today's Daily Challenge (${daily.title}) in To Cry a Joust! Streak: ${prefs.dailyStreak}."
+                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, text)
+                                }
+                                context.startActivity(android.content.Intent.createChooser(intent, "Share Daily Victory"))
+                            },
+                            modifier = Modifier.testTag("share_daily_button"),
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = "Share daily victory", tint = ForestEmerald)
+                        }
+                    } else {
+                        Button(
+                            onClick = onStartDailyChallenge,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.height(48.dp).testTag("play_daily_button"),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                        ) {
+                            Text("Ride", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
             ParchmentOrnamentDivider()
             Spacer(Modifier.height(12.dp))
 
@@ -367,8 +526,18 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(10.dp))
             ModeActionCard(
+                title = "The Royal Circuit",
+                description = "$bossesDefeated/$totalBosses champions vanquished · Unlock Imperial Arena",
+                icon = Icons.Default.WorkspacePremium,
+                accentColor = HeraldicGold,
+                isPrimary = false,
+                testTag = "mode_royal_circuit_button",
+                onClick = onOpenRoyalCircuit,
+            )
+            Spacer(Modifier.height(10.dp))
+            ModeActionCard(
                 title = "Online Duels",
-                description = "Challenge rivals live with join codes",
+                description = "Challenge rivals live with join codes & quick salutes",
                 icon = Icons.Default.Public,
                 accentColor = MaterialTheme.colorScheme.tertiary,
                 isPrimary = false,
@@ -378,7 +547,17 @@ fun HomeScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // Secondary Row: Chronicle & Side Events
+            // Secondary Row: Pentathlon, Chronicle & Side Events
+            OutlinedButton(
+                onClick = onOpenPentathlon,
+                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("open_pentathlon_button"),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Icon(Icons.Default.EmojiEvents, contentDescription = null, modifier = Modifier.size(18.dp), tint = HeraldicGold)
+                Spacer(Modifier.width(8.dp))
+                Text("Grand Tourney Weekend (Pentathlon)", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+            Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     onClick = onOpenChronicle,
@@ -414,13 +593,15 @@ fun HomeScreen(
     }
 
     if (showKnightDialog) {
-        KnightCustomizationDialog(
+        CoatOfArmsDialog(
             prefs = prefs,
+            unlockedBadgeCount = earnedBadgesCount,
             onDismiss = { showKnightDialog = false },
-            onConfirm = { name, heraldry, pattern, motto, trait ->
-                onUpdatePlayerKnight(name, heraldry, pattern, motto, trait)
+            onConfirm = { name, heraldry, pattern, motto, trait, coatOfArms ->
+                onUpdatePlayerKnight(name, heraldry, pattern, motto, trait, coatOfArms)
                 showKnightDialog = false
             },
+            onClashEffectSelected = onUpdateClashEffect,
         )
     }
 
@@ -432,6 +613,23 @@ fun HomeScreen(
                 onUpdateHouseRules(it)
                 showHouseRulesDialog = false
             },
+        )
+    }
+
+    if (showRosterDialog) {
+        LocalRosterDialog(
+            prefs = prefs,
+            onDismiss = { showRosterDialog = false },
+            onSaveCurrentKnight = onSaveCurrentToRoster,
+            onEquipKnight = {
+                onEquipRosterKnight(it)
+                showRosterDialog = false
+            },
+            onStartPassPlayWithRival = {
+                showRosterDialog = false
+                onDuelRosterKnight(it)
+            },
+            onDeleteKnight = onDeleteRosterKnight,
         )
     }
 }
@@ -491,114 +689,6 @@ private fun ModeActionCard(
     }
 }
 
-@Composable
-private fun KnightCustomizationDialog(
-    prefs: UserPrefs,
-    onDismiss: () -> Unit,
-    onConfirm: (String, KnightHeraldry, ShieldPattern, String, KnightTrait) -> Unit,
-) {
-    var name by remember { mutableStateOf(prefs.playerName) }
-    var selectedColor by remember { mutableStateOf(prefs.playerHeraldry) }
-    var selectedPattern by remember { mutableStateOf(prefs.playerPattern) }
-    var motto by remember { mutableStateOf(prefs.playerMotto) }
-    var selectedTrait by remember { mutableStateOf(prefs.playerTrait) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text("Heraldry Designer", style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    HeraldicShieldCrest(heraldry = selectedColor, pattern = selectedPattern, size = 64.dp)
-                }
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { if (it.length <= 24) name = it },
-                    label = { Text("Knight's Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("knight_name_input"),
-                )
-                OutlinedTextField(
-                    value = motto,
-                    onValueChange = { if (it.length <= 48) motto = it },
-                    label = { Text("War Cry / Motto") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("knight_motto_input"),
-                )
-
-                Text("House Colors", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    KnightHeraldry.entries.forEach { heraldry ->
-                        val isSel = selectedColor == heraldry
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .testTag("heraldry_${heraldry.id}")
-                                .clickable { selectedColor = heraldry },
-                            color = if (isSel) heraldry.bannerColor().copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(if (isSel) 2.dp else 1.dp, if (isSel) heraldry.bannerColor() else MaterialTheme.colorScheme.outline),
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Column(modifier = Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(contentAlignment = Alignment.TopEnd) {
-                                    HeraldicShieldCrest(heraldry = heraldry, pattern = selectedPattern, size = 30.dp)
-                                    if (isSel) {
-                                        Icon(Icons.Default.Check, contentDescription = null, tint = heraldry.bannerColor(), modifier = Modifier.size(14.dp))
-                                    }
-                                }
-                                Text(heraldry.id.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-
-                Text("Shield Pattern", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ShieldPattern.entries.forEach { pat ->
-                        FilterChip(
-                            selected = selectedPattern == pat,
-                            onClick = { selectedPattern = pat },
-                            label = { Text(pat.label, maxLines = 1) },
-                        )
-                    }
-                }
-
-                Text("Knight Trait (for House Rules)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    KnightTrait.entries.forEach { tr ->
-                        val sel = selectedTrait == tr
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable { selectedTrait = tr },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (sel) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, if (sel) MaterialTheme.colorScheme.secondary else Color.Transparent),
-                        ) {
-                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
-                                Text(tr.label, style = MaterialTheme.typography.labelLarge)
-                                Text(tr.shortDesc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(name.ifBlank { selectedColor.defaultName }, selectedColor, selectedPattern, motto, selectedTrait) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                modifier = Modifier.testTag("save_knight_button"),
-            ) {
-                Text("Save Heraldry")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
 
 @Composable
 private fun HouseRulesDialog(
